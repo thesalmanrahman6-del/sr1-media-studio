@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SR1 Media Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at top left, #130924 0%, #050507 45%, #04130d 100%);
+      color: #f4f4f5;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #070709; }
+    ::-webkit-scrollbar-thumb { background: #2e1065; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #8b5cf6 0%, #10b981 100%);
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.8);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden selection:bg-emerald-500 selection:text-black">
+
+  <!-- PIN Lock Gate Screen -->
+  <div id="pinGate" class="fixed inset-0 z-50 bg-[#050507]/95 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="max-w-sm w-full bg-zinc-950/90 border border-purple-500/30 rounded-3xl p-8 text-center space-y-6 shadow-[0_0_50px_rgba(139,92,246,0.18)]">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-purple-600 via-violet-600 to-emerald-500 flex items-center justify-center font-extrabold text-xl text-white shadow-lg shadow-emerald-500/20">
+        SR1
+      </div>
+      <div>
+        <h2 class="text-xl font-bold bg-gradient-to-r from-purple-300 via-white to-emerald-300 bg-clip-text text-transparent">
+          SR1 Media Studio
+        </h2>
+        <p class="text-xs text-zinc-400 mt-1.5">Enter Team Access PIN to unlock studio</p>
+      </div>
+      <div class="space-y-3">
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="••••••"
+          onkeydown="if(event.key==='Enter') verifyPin()"
+          class="w-full text-center tracking-[0.45em] text-lg font-bold rounded-2xl bg-black/80 border border-purple-500/30 focus:border-emerald-400 focus:outline-none py-3.5 text-emerald-300 transition" />
+        <p id="pinError" class="hidden text-xs text-rose-400">Incorrect PIN. Access denied.</p>
+        <button id="unlockBtn" onclick="verifyPin()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 text-sm font-bold text-white shadow-lg shadow-purple-600/25 transition">
+          Unlock Studio
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="h-16 border-b border-purple-500/20 bg-black/60 backdrop-blur-md px-6 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-emerald-500 flex items-center justify-center font-extrabold text-sm text-white shadow-md shadow-purple-500/30">
+        SR1
+      </div>
+      <div>
+        <h1 class="font-bold text-base tracking-tight bg-gradient-to-r from-purple-200 via-white to-emerald-300 bg-clip-text text-transparent">
+          SR1 Media Studio
+        </h1>
+        <p class="text-[10px] text-emerald-400/80 font-medium tracking-wide">WIZZX.AI • NATIVE CLOUD</p>
+      </div>
+    </div>
+
+    <!-- Studio Mode Switcher -->
+    <div class="flex bg-zinc-950/90 p-1.5 rounded-2xl border border-purple-500/25 shadow-inner">
+      <button id="tabVideo" onclick="switchMode('video')" class="px-5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-emerald-500 text-white shadow-md transition">
+        🎬 Video Studio
+      </button>
+      <button id="tabImage" onclick="switchMode('image')" class="px-5 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-300 transition">
+        🖼️ Image Studio
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <button onclick="loadGallery()" class="text-xs px-3.5 py-2 rounded-xl bg-zinc-900/90 hover:bg-purple-950/60 border border-purple-500/25 text-emerald-300 transition">
+        ↻ Sync
+      </button>
+      <button onclick="logoutPin()" class="text-xs px-3 py-2 rounded-xl bg-zinc-900/90 hover:bg-rose-950/50 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition" title="Lock Studio">
+        🔒 Lock
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Left Control Panel -->
+    <aside class="w-[400px] border-r border-purple-500/20 bg-black/50 backdrop-blur-md p-5 flex flex-col gap-4 overflow-y-auto shrink-0">
+
+      <!-- Mode-Specific Locked Model & Ratio -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="p-3 rounded-2xl bg-purple-950/25 border border-purple-500/30">
+          <div class="text-[10px] uppercase tracking-wider text-purple-300/70 flex items-center justify-between">
+            <span id="modelRoleLabel">Video Model</span>
+            <span>🔒</span>
+          </div>
+          <div id="lockedModelLabel" class="text-xs font-bold text-purple-300 mt-1 truncate">
+            seedance-2.0-mini
+          </div>
+        </div>
+        <div class="p-3 rounded-2xl bg-emerald-950/25 border border-emerald-500/30">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-300/70 flex items-center justify-between">
+            <span>Aspect Ratio</span>
+            <span>🔒</span>
+          </div>
+          <div class="text-xs font-bold text-emerald-400 mt-1">
+            9:16 Vertical
+          </div>
+        </div>
+      </div>
+
+      <!-- Reference Images Upload -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-semibold text-zinc-200">
+            Reference Images <span id="refLimitBadge" class="text-[11px] text-emerald-400 font-normal">(Max 1 frame)</span>
+          </label>
+          <button id="clearAllRefsBtn" type="button" onclick="clearAllRefs()" class="hidden text-[11px] text-rose-400 hover:underline">
+            Clear all
+          </button>
+        </div>
+
+        <div onclick="document.getElementById('refInput').click()" class="border border-dashed border-purple-500/40 hover:border-emerald-400 rounded-2xl p-3 text-center cursor-pointer bg-zinc-950/60 hover:bg-purple-950/15 transition">
+          <input type="file" id="refInput" accept="image/*" multiple class="hidden" onchange="handleFiles(event)" />
+          <p class="text-xs text-purple-200 font-medium">+ Click to Upload Reference Image(s)</p>
+          <p id="refSubHint" class="text-[10px] text-zinc-500 mt-0.5">Optional starting frame for Video</p>
+        </div>
+
+        <div id="refGrid" class="hidden grid grid-cols-5 gap-2 mt-2.5"></div>
+      </div>
+
+      <!-- Prompt Input -->
+      <div>
+        <label class="block text-xs font-semibold text-zinc-200 mb-1.5">Prompt</label>
+        <textarea id="promptInput" rows="4" placeholder="Describe your scene, character pose, lighting, camera motion..." class="w-full rounded-2xl bg-zinc-950/90 border border-purple-500/25 focus:border-emerald-400 focus:outline-none p-3.5 text-xs text-zinc-100 placeholder-zinc-600 resize-none transition"></textarea>
+      </div>
+
+      <!-- Video Specific Controls -->
+      <div id="videoControls" class="space-y-4">
+        <div class="p-3.5 rounded-2xl bg-zinc-950/80 border border-purple-500/20 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-zinc-200">Video Duration</label>
+            <span id="durationBadge" class="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
+              10s
+            </span>
+          </div>
+          <input id="durationSlider" type="range" min="4" max="15" step="1" value="10" oninput="updateDurationSlider(this.value)" class="w-full studio-slider" />
+          <div class="flex justify-between text-[10px] text-zinc-500 font-mono">
+            <span>4s</span>
+            <span>8s</span>
+            <span>10s</span>
+            <span>12s</span>
+            <span>15s (Max)</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Resolution</label>
+            <select id="resSelect" class="w-full rounded-xl bg-zinc-950 border border-purple-500/25 px-3 py-2.5 text-xs text-zinc-200 focus:border-emerald-400 focus:outline-none">
+              <option value="480p" selected>480p (Fast / $0.44)</option>
+              <option value="720p">720p (HD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Native Audio</label>
+            <select id="audioSelect" class="w-full rounded-xl bg-zinc-950 border border-purple-500/25 px-3 py-2.5 text-xs text-zinc-200 focus:border-emerald-400 focus:outline-none">
+              <option value="true" selected>🔊 Audio ON</option>
+              <option value="false">🔇 Silent</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Image Specific Controls -->
+      <div id="imageControls" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Output Batch Count</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="setCount(1)" class="cnt-btn py-2.5 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400 text-emerald-300" data-val="1">1 Image</button>
+            <button type="button" onclick="setCount(2)" class="cnt-btn py-2.5 rounded-xl text-xs font-semibold bg-zinc-950 border border-purple-500/25 text-zinc-400" data-val="2">2 Images</button>
+            <button type="button" onclick="setCount(4)" class="cnt-btn py-2.5 rounded-xl text-xs font-semibold bg-zinc-950 border border-purple-500/25 text-zinc-400" data-val="4">4 Images</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Timer Banner -->
+      <div id="statusBox" class="hidden p-3.5 rounded-2xl bg-purple-950/40 border border-emerald-500/40 text-xs text-emerald-200 flex items-center justify-between">
+        <span id="statusText">Rendering...</span>
+        <span id="timerText" class="font-mono font-bold text-emerald-400">0.0s</span>
+      </div>
+
+      <!-- Generate Button -->
+      <button id="genBtn" onclick="generateMedia()" class="mt-auto w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-violet-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 font-bold text-sm text-white shadow-lg shadow-purple-600/25 transition disabled:opacity-50">
+        Generate Video
+      </button>
+    </aside>
+
+    <!-- Right Mode-Filtered Gallery Canvas -->
+    <main class="flex-1 p-6 overflow-y-auto">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 id="galleryHeading" class="text-base font-bold text-white flex items-center gap-2">
+            <span>🎬 Video Studio Gallery</span>
+          </h2>
+          <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing only generated 9:16 videos</p>
+        </div>
+        <div id="itemCount" class="text-xs font-medium px-3 py-1 rounded-full bg-purple-950/50 border border-purple-500/30 text-emerald-300">
+          0 videos
+        </div>
+      </div>
+
+      <div id="galleryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+    </main>
+
+  </div>
+
+  <script>
+    let currentMode = "video";
+    let selectedDuration = 10;
+    let selectedCount = 1;
+    let referenceImages = [];
+    let allItemsCache = [];
+    let timerInterval = null;
+    let activePin = sessionStorage.getItem("sr1_studio_pin") || "";
+
+    async function verifyPin(savedPin) {
+      const pin = savedPin || document.getElementById("pinInput").value.trim();
+      if (!pin) return;
+      const btn = document.getElementById("unlockBtn");
+      if (btn) btn.textContent = "Verifying...";
+
+      try {
+        const res = await fetch("/.netlify/functions/studio", {
+          headers: { "x-studio-pin": pin, "x-verify-only": "true" }
+        });
+        if (res.ok) {
+          activePin = pin;
+          sessionStorage.setItem("sr1_studio_pin", pin);
+          document.getElementById("pinGate").classList.add("hidden");
+          document.getElementById("pinError").classList.add("hidden");
+          loadGallery();
+        } else {
+          sessionStorage.removeItem("sr1_studio_pin");
+          document.getElementById("pinError").classList.remove("hidden");
+        }
+      } catch (e) {
+        alert("Connection error while verifying PIN.");
+      } finally {
+        if (btn) btn.textContent = "Unlock Studio";
+      }
+    }
+
+    function logoutPin() {
+      sessionStorage.removeItem("sr1_studio_pin");
+      activePin = "";
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinGate").classList.remove("hidden");
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const isVid = mode === "video";
+
+      document.getElementById("tabVideo").className = isVid
+        ? "px-5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-emerald-500 text-white shadow-md transition"
+        : "px-5 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-300 transition";
+      document.getElementById("tabImage").className = !isVid
+        ? "px-5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-emerald-500 text-white shadow-md transition"
+        : "px-5 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-300 transition";
+
+      document.getElementById("modelRoleLabel").textContent = isVid ? "Video Model" : "Image Model";
+      document.getElementById("lockedModelLabel").textContent = isVid
+        ? "seedance-2.0-mini"
+        : "gpt-image-2.5-sunburst";
+
+      document.getElementById("refLimitBadge").textContent = isVid ? "(Max 1 frame)" : "(Up to 10 images)";
+      document.getElementById("refSubHint").textContent = isVid
+        ? "Optional starting frame for Video"
+        : "Upload up to 10 character/style reference images";
+      if (isVid && referenceImages.length > 1) {
+        referenceImages = [referenceImages[0]];
+        renderRefGrid();
+      }
+
+      document.getElementById("videoControls").classList.toggle("hidden", !isVid);
+      document.getElementById("imageControls").classList.toggle("hidden", isVid);
+      document.getElementById("genBtn").textContent = isVid ? "Generate Video" : "Generate Image";
+      document.getElementById("galleryHeading").innerHTML = isVid
+        ? "<span>🎬 Video Studio Gallery</span>"
+        : "<span>🖼️ Image Studio Gallery</span>";
+      document.getElementById("gallerySub").textContent = isVid
+        ? "Showing only generated 9:16 videos"
+        : "Showing only generated 9:16 images";
+
+      renderFilteredGallery();
+    }
+
+    function updateDurationSlider(val) {
+      selectedDuration = Number(val);
+      document.getElementById("durationBadge").textContent = `${selectedDuration}s`;
+    }
+
+    function setCount(val) {
+      selectedCount = val;
+      document.querySelectorAll(".cnt-btn").forEach((btn) => {
+        const active = Number(btn.dataset.val) === val;
+        btn.className = active
+          ? "cnt-btn py-2.5 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400 text-emerald-300"
+          : "cnt-btn py-2.5 rounded-xl text-xs font-semibold bg-zinc-950 border border-purple-500/25 text-zinc-400";
+      });
+    }
+
+    function handleFiles(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const maxAllowed = currentMode === "video" ? 1 : 10;
+
+      if (currentMode === "video") {
+        referenceImages = [];
+      }
+
+      const remaining = maxAllowed - referenceImages.length;
+      if (remaining <= 0) {
+        alert(`Maximum ${maxAllowed} reference image(s) allowed in ${currentMode} mode.`);
+        return;
+      }
+
+      files.slice(0, remaining).forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          referenceImages.push(reader.result);
+          renderRefGrid();
+        };
+        reader.readAsDataURL(file);
+      });
+      e.target.value = "";
+    }
+
+    function removeRefAt(index) {
+      referenceImages.splice(index, 1);
+      renderRefGrid();
+    }
+
+    function clearAllRefs() {
+      referenceImages = [];
+      renderRefGrid();
+    }
+
+    function renderRefGrid() {
+      const grid = document.getElementById("refGrid");
+      const clearBtn = document.getElementById("clearAllRefsBtn");
+      if (referenceImages.length === 0) {
+        grid.classList.add("hidden");
+        clearBtn.classList.add("hidden");
+        grid.innerHTML = "";
+        return;
+      }
+      grid.classList.remove("hidden");
+      clearBtn.classList.remove("hidden");
+      grid.innerHTML = referenceImages
+        .map(
+          (src, idx) => `
+        <div class="relative aspect-square rounded-xl overflow-hidden border border-emerald-500/40 bg-black group">
+          <img src="${src}" class="w-full h-full object-cover" />
+          <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 hover:bg-rose-600 text-white text-[9px] flex items-center justify-center">
+            ✕
+          </button>
+          <span class="absolute bottom-0.5 left-1 text-[9px] font-bold text-emerald-300 drop-shadow">#${idx + 1}</span>
+        </div>`
+        )
+        .join("");
+    }
+
+    function startTimer(label) {
+      const start = Date.now();
+      const box = document.getElementById("statusBox");
+      document.getElementById("statusText").textContent = label;
+      box.classList.remove("hidden");
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const sec = ((Date.now() - start) / 1000).toFixed(1);
+        document.getElementById("timerText").textContent = `${sec}s`;
+      }, 100);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      document.getElementById("statusBox").classList.add("hidden");
+    }
+
+    async function generateMedia() {
+      const prompt = document.getElementById("promptInput").value.trim();
+      if (!prompt) return alert("Please enter a prompt first!");
+
+      const btn = document.getElementById("genBtn");
+      btn.disabled = true;
+      startTimer(currentMode === "video" ? "Rendering Video..." : "Generating Image...");
+
+      try {
+        const payload = {
+          mode: currentMode,
+          prompt,
+          referenceImages,
+          duration: selectedDuration,
+          resolution: document.getElementById("resSelect").value,
+          audio: document.getElementById("audioSelect").value === "true",
+          count: selectedCount
+        };
+
+        const res = await fetch("/.netlify/functions/studio", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-studio-pin": activePin
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || "Generation failed");
+
+        if (data.status === "completed") {
+          await loadGallery();
+        } else if (data.status === "processing" && data.taskId) {
+          await pollTask(data.taskId, prompt);
+        }
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        stopTimer();
+        btn.disabled = false;
+      }
+    }
+
+    async function pollTask(taskId, prompt) {
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 4000));
+        const res = await fetch("/.netlify/functions/studio", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-studio-pin": activePin
+          },
+          body: JSON.stringify({
+            action: "poll",
+            taskId,
+            mode: currentMode,
+            prompt,
+            model: currentMode === "video" ? "seedance-2.0-mini" : "gpt-image-2.5-sunburst",
+            meta: `${selectedDuration}s • 9:16`
+          })
+        });
+        const data = await res.json();
+        if (data.status === "completed") {
+          await loadGallery();
+          return;
+        }
+      }
+      throw new Error("Rendering timed out. Click Sync in a moment.");
+    }
+
+    async function deleteItem(id) {
+      if (!confirm("Delete this item permanently?")) return;
+      await fetch("/.netlify/functions/studio", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          "x-studio-pin": activePin
+        },
+        body: JSON.stringify({ id })
+      });
+      loadGallery();
+    }
+
+    async function loadGallery() {
+      if (!activePin) return;
+      try {
+        const res = await fetch("/.netlify/functions/studio", {
+          headers: { "x-studio-pin": activePin }
+        });
+        const data = await res.json();
+        allItemsCache = data.items || [];
+        renderFilteredGallery();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderFilteredGallery() {
+      const grid = document.getElementById("galleryGrid");
+      const filtered = allItemsCache.filter((item) => item.type === currentMode);
+      const label = currentMode === "video" ? "videos" : "images";
+      document.getElementById("itemCount").textContent = `${filtered.length} ${label}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-24 text-zinc-500 text-xs">No ${label} generated yet. Use the left studio panel to create!</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map(
+          (item) => `
+        <div class="bg-zinc-950/90 border border-purple-500/25 hover:border-emerald-500/50 rounded-2xl overflow-hidden flex flex-col shadow-lg transition group">
+          <div class="aspect-[9/16] bg-black relative overflow-hidden">
+            ${
+              item.type === "video"
+                ? `<video src="${item.url}" controls loop playsinline class="w-full h-full object-cover"></video>`
+                : `<img src="${item.url}" loading="lazy" class="w-full h-full object-cover" />`
+            }
+            <span class="absolute top-2.5 left-2.5 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-black/75 border border-purple-500/30 text-emerald-300 backdrop-blur">
+              ${item.type === "video" ? "🎬 Video" : "🖼️ Image"}
+            </span>
+          </div>
+          <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+            <p class="text-xs text-zinc-200 line-clamp-2" title="${item.prompt}">${item.prompt}</p>
+            <div class="flex items-center justify-between pt-2.5 border-t border-purple-500/15">
+              <span class="text-[10px] font-mono text-purple-300/80">${item.meta || "9:16"}</span>
+              <div class="flex gap-1.5">
+                <a href="${item.url}" download target="_blank" class="text-[11px] font-medium px-3 py-1 rounded-xl bg-gradient-to-r from-purple-600/80 to-emerald-600/80 hover:from-purple-500 hover:to-emerald-500 text-white transition">
+                  Download
+                </a>
+                <button onclick="deleteItem('${item.id}')" class="text-[11px] px-2.5 py-1 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white transition">
+                  ✕
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>`
+        )
+        .join("");
+    }
+
+    if (activePin) verifyPin(activePin);
+  </script>
+</body>
+</html>
