@@ -81,6 +81,7 @@ export default async (req) => {
 
       const isVideo = body.mode === "video";
       const refs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
+      const duration = Number(body.duration) === 5 ? 5 : 10;
 
       const endpoint = isVideo
         ? `${baseUrl}/videos/generations`
@@ -88,11 +89,11 @@ export default async (req) => {
 
       const payload = isVideo
         ? {
-            model: "seedance-2.0-mini",
+            model: "seedance-pro-fast",
             prompt: body.prompt,
             aspect_ratio: "9:16",
-            duration: Math.min(15, Math.max(4, Number(body.duration) || 10)),
-            resolution: body.resolution || "480p",
+            duration,
+            resolution: "720p",
             audio: Boolean(body.audio),
             ...(refs[0] ? { image: refs[0], image_url: refs[0] } : {})
           }
@@ -151,7 +152,7 @@ export default async (req) => {
             prompt: body.prompt,
             model: payload.model,
             meta: isVideo
-              ? `${payload.duration}s • ${payload.resolution} • 9:16`
+              ? `${duration}s • 720p • 9:16`
               : `9:16 • ${refs.length ? refs.length + " Refs" : "Sunburst"}`,
             createdAt: Date.now()
           };
