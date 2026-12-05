@@ -72,7 +72,7 @@ export default async (req) => {
 
       // Save a reusable Reference Image / Character to team cloud library
       if (body.action === "save_ref") {
-        const id = `ref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const id = `ref_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         const record = {
           id,
           name: (body.name || "Character").trim(),
@@ -186,7 +186,7 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // GPT Image 2.5 supports up to 16 reference images & 1-4 batch count
+        // GPT Image 2.5 supports up to 16 reference images in exact selection order & 1-4 batch count
         const imageRefs = refs.slice(0, 16);
         const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
         const taskIds = [];

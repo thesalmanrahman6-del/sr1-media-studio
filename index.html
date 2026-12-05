@@ -43,31 +43,31 @@
     </div>
   </div>
 
-  <!-- Side Drawer / Modal: Uploaded Reference Image & Characters -->
+  <!-- Side Drawer: Uploaded Reference Image & Characters -->
   <div id="libraryDrawer" class="hidden fixed inset-0 z-40 flex">
     <div onclick="closeLibraryDrawer()" class="flex-1 bg-black/70 backdrop-blur-sm"></div>
     <div class="w-full max-w-md bg-[#09080f] border-l border-purple-500/30 h-full flex flex-col shadow-2xl">
       <!-- Drawer Header -->
-      <div class="p-5 border-b border-purple-500/20 flex items-center justify-between">
+      <div class="p-4 border-b border-purple-500/20 flex items-center justify-between">
         <div>
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
             <span>🎭 Uploaded Reference Image & Characters</span>
           </h3>
           <p id="drawerLimitHint" class="text-[11px] text-emerald-400 mt-0.5">
-            Click items to select (Up to 16 images)
+            Click characters one by one in your desired order (1st click = Image #1)
           </p>
         </div>
-        <button onclick="closeLibraryDrawer()" class="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white text-xs flex items-center justify-center transition">
+        <button type="button" onclick="closeLibraryDrawer()" class="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white text-xs flex items-center justify-center transition">
           ✕
         </button>
       </div>
 
       <!-- Add New Character / Reference Upload inside Library -->
-      <div class="p-4 border-b border-purple-500/15 bg-purple-950/15 space-y-2.5">
+      <div class="p-3.5 border-b border-purple-500/15 bg-purple-950/15 space-y-2">
         <div class="flex gap-2">
           <input id="newCharName" type="text" placeholder="Character / Asset name (e.g. Peigengoo)"
             class="flex-1 rounded-xl bg-black/80 border border-purple-500/30 focus:border-emerald-400 focus:outline-none px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600" />
-          <button onclick="document.getElementById('libUploadInput').click()" id="libUploadBtn"
+          <button type="button" onclick="document.getElementById('libUploadInput').click()" id="libUploadBtn"
             class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 text-xs font-semibold text-white shrink-0 transition">
             + Upload
           </button>
@@ -79,13 +79,18 @@
       <!-- Saved Characters & References Grid -->
       <div id="libraryGrid" class="flex-1 p-4 overflow-y-auto grid grid-cols-3 gap-3 content-start"></div>
 
-      <!-- Drawer Footer with Done Button -->
-      <div class="p-4 border-t border-purple-500/20 bg-black/80 flex items-center justify-between gap-3">
-        <span id="drawerSelectedCount" class="text-xs text-purple-300 font-medium">
-          0 selected
-        </span>
-        <button onclick="confirmLibrarySelection()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 text-xs font-bold text-white shadow-lg shadow-emerald-500/20 transition">
-          ✓ Done
+      <!-- Drawer Footer with Clear & Done Button -->
+      <div class="p-4 border-t border-purple-500/20 bg-black/90 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="drawerSelectedCount" class="text-xs text-emerald-300 font-bold">
+            0 selected
+          </span>
+          <button type="button" id="drawerClearBtn" onclick="clearDrawerSelection()" class="hidden text-[11px] text-rose-400 hover:underline">
+            Clear
+          </button>
+        </div>
+        <button type="button" onclick="confirmLibrarySelection()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 text-xs font-bold text-white shadow-lg shadow-emerald-500/25 transition">
+          ✓ Selected Done
         </button>
       </div>
     </div>
@@ -129,7 +134,7 @@
   <div class="flex-1 flex overflow-hidden">
 
     <!-- Left Control Panel -->
-    <aside class="w-[410px] border-r border-purple-500/20 bg-black/50 backdrop-blur-md p-5 flex flex-col gap-3.5 overflow-y-auto shrink-0">
+    <aside class="w-[415px] border-r border-purple-500/20 bg-black/50 backdrop-blur-md p-5 flex flex-col gap-3.5 overflow-y-auto shrink-0">
 
       <!-- Mode-Specific Locked Model & Ratio -->
       <div class="grid grid-cols-2 gap-2.5">
@@ -183,13 +188,27 @@
             Open →
           </span>
         </button>
-
-        <!-- Active Selected Thumbnails -->
-        <div id="refGrid" class="hidden grid grid-cols-6 gap-1.5 mt-2"></div>
       </div>
 
-      <!-- Prompt Input -->
+      <!-- Prompt Input with Selected Reference Counter & Serial Preview right above it -->
       <div>
+        <!-- Selected Reference Images Serial Bar (Right above Prompt) -->
+        <div id="promptRefStatusBox" class="mb-2 p-2.5 rounded-2xl bg-zinc-950/90 border border-purple-500/25">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-zinc-300 flex items-center gap-1.5">
+              <span>📌 Selected Reference Images:</span>
+              <span id="selectedRefCountPill" class="px-2 py-0.5 rounded-full bg-purple-950/80 border border-purple-500/30 text-emerald-300 font-mono text-[10px]">
+                0 / 1 Selected
+              </span>
+            </span>
+            <button id="promptClearRefsBtn" type="button" onclick="clearAllRefs()" class="hidden text-[10px] text-rose-400 hover:underline">
+              Clear
+            </button>
+          </div>
+          <!-- Serial Ordered Thumbnails (#1, #2, #3...) -->
+          <div id="refGrid" class="hidden grid grid-cols-5 gap-1.5 mt-2"></div>
+        </div>
+
         <label class="block text-xs font-semibold text-zinc-200 mb-1.5">Prompt</label>
         <textarea id="promptInput" rows="3" placeholder="Describe your scene, character pose, lighting, camera motion..." class="w-full rounded-2xl bg-zinc-950/90 border border-purple-500/25 focus:border-emerald-400 focus:outline-none p-3 text-xs text-zinc-100 placeholder-zinc-600 resize-none transition"></textarea>
       </div>
@@ -272,9 +291,9 @@
   <script>
     let currentMode = "video";
     let selectedCount = 1;
-    let referenceImages = []; // Array of { id, name, dataUrl }
+    let referenceImages = []; // Ordered array of { id, name, dataUrl }
     let savedLibraryRefs = []; // Synced from Netlify Blobs
-    let drawerTempSelection = []; // Temp selected IDs or dataUrls inside drawer
+    let drawerTempSelection = []; // Ordered array of selected { id, name, dataUrl } inside drawer
     let allItemsCache = [];
     let timerInterval = null;
     let activePin = sessionStorage.getItem("sr1_studio_pin") || "";
@@ -300,6 +319,7 @@
           document.getElementById("pinError").classList.add("hidden");
           loadGallery();
           loadReferenceLibrary();
+          renderRefGrid();
         } else {
           sessionStorage.removeItem("sr1_studio_pin");
           document.getElementById("pinError").classList.remove("hidden");
@@ -342,8 +362,8 @@
 
       if (referenceImages.length > maxAllowed) {
         referenceImages = referenceImages.slice(0, maxAllowed);
-        renderRefGrid();
       }
+      renderRefGrid();
 
       document.getElementById("videoControls").classList.toggle("hidden", !isVid);
       document.getElementById("imageControls").classList.toggle("hidden", isVid);
@@ -368,7 +388,6 @@
       });
     }
 
-    // Compress image slightly before saving/sending so 16 images stay fast & lightweight
     function compressImageFile(file, maxDim = 1280) {
       return new Promise((resolve) => {
         const reader = new FileReader();
@@ -417,19 +436,16 @@
       for (const file of files.slice(0, remaining)) {
         const dataUrl = await compressImageFile(file);
         const cleanName = file.name.replace(/\.[^/.]+$/, "");
-        referenceImages.push({
-          id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-          name: cleanName,
-          dataUrl
-        });
+        const tempId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const entry = { id: tempId, name: cleanName, dataUrl };
+        referenceImages.push(entry);
         renderRefGrid();
-        // Also auto-save to team character/reference library in background
-        saveAssetToCloud(cleanName, dataUrl);
+        saveAssetToCloud(cleanName, dataUrl, tempId);
       }
       e.target.value = "";
     }
 
-    async function saveAssetToCloud(name, dataUrl) {
+    async function saveAssetToCloud(name, dataUrl, localIdToSync = null) {
       if (!activePin) return;
       try {
         const res = await fetch("/.netlify/functions/studio", {
@@ -443,6 +459,10 @@
         const data = await res.json();
         if (data.saved && data.ref) {
           savedLibraryRefs.unshift(data.ref);
+          if (localIdToSync) {
+            const idx = referenceImages.findIndex((r) => r.id === localIdToSync);
+            if (idx >= 0) referenceImages[idx].id = data.ref.id;
+          }
           updateLibBadge();
         }
       } catch (err) {
@@ -457,7 +477,11 @@
           headers: { "x-studio-pin": activePin }
         });
         const data = await res.json();
-        savedLibraryRefs = data.refs || [];
+        // Ensure every loaded item has a unique ID
+        savedLibraryRefs = (data.refs || []).map((item, idx) => ({
+          ...item,
+          id: item.id || `legacy_ref_${idx}_${item.createdAt || Date.now()}`
+        }));
         updateLibBadge();
       } catch (err) {
         console.error(err);
@@ -473,13 +497,12 @@
 
     // Side Drawer Functions ("Uploaded Reference Image & Characters")
     function openLibraryDrawer() {
-      const maxAllowed = getMaxRefs();
       document.getElementById("drawerLimitHint").textContent =
         currentMode === "video"
           ? "Click a character/image to select (Max 1 for Video)"
-          : "Click characters/images to select (Up to 16 for Image)";
+          : "Click one by one in order (1st click = Image #1, up to 16)";
 
-      // Pre-populate drawer selection with currently active reference images
+      // Preserve exact existing order in drawerTempSelection matched strictly by unique ID
       drawerTempSelection = referenceImages.map((item) => ({ ...item }));
       renderLibraryGrid();
       document.getElementById("libraryDrawer").classList.remove("hidden");
@@ -489,14 +512,21 @@
       document.getElementById("libraryDrawer").classList.add("hidden");
     }
 
+    function clearDrawerSelection() {
+      drawerTempSelection = [];
+      renderLibraryGrid();
+    }
+
+    // Strictly match by unique `id` so clicking one item NEVER highlights all items
     function toggleSelectLibraryItem(id) {
       const maxAllowed = getMaxRefs();
-      const existingIdx = drawerTempSelection.findIndex((x) => x.id === id);
+      const existingIdx = drawerTempSelection.findIndex((x) => String(x.id) === String(id));
 
       if (existingIdx >= 0) {
+        // Remove it; remaining items automatically shift serial #1, #2, #3...
         drawerTempSelection.splice(existingIdx, 1);
       } else {
-        const item = savedLibraryRefs.find((r) => r.id === id);
+        const item = savedLibraryRefs.find((r) => String(r.id) === String(id));
         if (!item) return;
         if (maxAllowed === 1) {
           drawerTempSelection = [{ ...item }];
@@ -505,6 +535,7 @@
             alert(`You can select up to ${maxAllowed} reference images.`);
             return;
           }
+          // Append to the end so click order = serial order (#1, #2, #3...)
           drawerTempSelection.push({ ...item });
         }
       }
@@ -513,7 +544,7 @@
 
     function confirmLibrarySelection() {
       const maxAllowed = getMaxRefs();
-      referenceImages = drawerTempSelection.slice(0, maxAllowed);
+      referenceImages = drawerTempSelection.slice(0, maxAllowed).map((item) => ({ ...item }));
       renderRefGrid();
       closeLibraryDrawer();
     }
@@ -541,7 +572,6 @@
           const data = await res.json();
           if (data.saved && data.ref) {
             savedLibraryRefs.unshift(data.ref);
-            // Auto-select newly uploaded character if within limit
             if (drawerTempSelection.length < getMaxRefs()) {
               drawerTempSelection.push({ ...data.ref });
             }
@@ -568,15 +598,19 @@
         },
         body: JSON.stringify({ id, target: "ref" })
       });
-      savedLibraryRefs = savedLibraryRefs.filter((r) => r.id !== id);
-      drawerTempSelection = drawerTempSelection.filter((r) => r.id !== id);
+      savedLibraryRefs = savedLibraryRefs.filter((r) => String(r.id) !== String(id));
+      drawerTempSelection = drawerTempSelection.filter((r) => String(r.id) !== String(id));
       updateLibBadge();
       renderLibraryGrid();
     }
 
     function renderLibraryGrid() {
       const grid = document.getElementById("libraryGrid");
-      document.getElementById("drawerSelectedCount").textContent = `${drawerTempSelection.length} / ${getMaxRefs()} selected`;
+      const countEl = document.getElementById("drawerSelectedCount");
+      const clearBtn = document.getElementById("drawerClearBtn");
+
+      countEl.textContent = `${drawerTempSelection.length} / ${getMaxRefs()} Selected`;
+      clearBtn.classList.toggle("hidden", drawerTempSelection.length === 0);
 
       if (savedLibraryRefs.length === 0) {
         grid.innerHTML = `<div class="col-span-full text-center py-16 text-zinc-500 text-xs">No saved characters or reference images yet.<br/>Upload above to build your reusable character library!</div>`;
@@ -585,21 +619,23 @@
 
       grid.innerHTML = savedLibraryRefs
         .map((item) => {
-          const selIndex = drawerTempSelection.findIndex((s) => s.id === item.id || s.dataUrl === item.dataUrl);
+          // Match ONLY by unique ID so each card toggles independently
+          const selIndex = drawerTempSelection.findIndex((s) => String(s.id) === String(item.id));
           const isSelected = selIndex >= 0;
+          const serialLabel = selIndex === 0 ? "#1 (First)" : `#${selIndex + 1}`;
           return `
             <div onclick="toggleSelectLibraryItem('${item.id}')"
               class="relative rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-zinc-950 ${
                 isSelected
-                  ? "border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.28)]"
+                  ? "border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.32)]"
                   : "border-purple-500/25 hover:border-purple-400/60"
               }">
               <div class="aspect-square bg-black relative">
                 <img src="${item.dataUrl}" class="w-full h-full object-cover" />
                 ${
                   isSelected
-                    ? `<div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-emerald-500 text-black font-extrabold text-[10px] shadow">✓ #${selIndex + 1}</div>`
-                    : ""
+                    ? `<div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-emerald-500 text-black font-extrabold text-[10px] shadow">✓ ${serialLabel}</div>`
+                    : `<div class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-black/60 border border-white/25 text-transparent group-hover:border-emerald-400"></div>`
                 }
                 <button type="button" onclick="deleteLibraryItem(event, '${item.id}')"
                   class="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/80 hover:bg-rose-600 text-white text-[10px] flex items-center justify-center transition">
@@ -628,23 +664,44 @@
     function renderRefGrid() {
       const grid = document.getElementById("refGrid");
       const clearBtn = document.getElementById("clearAllRefsBtn");
+      const promptClearBtn = document.getElementById("promptClearRefsBtn");
+      const countPill = document.getElementById("selectedRefCountPill");
+      const maxAllowed = getMaxRefs();
+
+      if (countPill) {
+        countPill.textContent = `${referenceImages.length} / ${maxAllowed} Selected`;
+        countPill.className = referenceImages.length > 0
+          ? "px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono font-bold text-[10px]"
+          : "px-2 py-0.5 rounded-full bg-purple-950/80 border border-purple-500/30 text-zinc-400 font-mono text-[10px]";
+      }
+
       if (referenceImages.length === 0) {
         grid.classList.add("hidden");
         clearBtn.classList.add("hidden");
+        if (promptClearBtn) promptClearBtn.classList.add("hidden");
         grid.innerHTML = "";
         return;
       }
+
       grid.classList.remove("hidden");
       clearBtn.classList.remove("hidden");
+      if (promptClearBtn) promptClearBtn.classList.remove("hidden");
+
       grid.innerHTML = referenceImages
         .map(
           (item, idx) => `
-        <div class="relative aspect-square rounded-xl overflow-hidden border border-emerald-500/40 bg-black">
+        <div class="relative aspect-square rounded-xl overflow-hidden border ${
+          idx === 0 ? "border-emerald-400 ring-1 ring-emerald-400/50" : "border-purple-500/40"
+        } bg-black">
           <img src="${item.dataUrl}" class="w-full h-full object-cover" title="${item.name || ""}" />
-          <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 hover:bg-rose-600 text-white text-[9px] flex items-center justify-center">
+          <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/85 hover:bg-rose-600 text-white text-[9px] flex items-center justify-center">
             ✕
           </button>
-          <span class="absolute bottom-0.5 left-1 text-[8px] font-bold text-emerald-300 drop-shadow">#${idx + 1}</span>
+          <span class="absolute bottom-0.5 left-1 px-1 rounded bg-black/80 text-[8px] font-extrabold ${
+            idx === 0 ? "text-emerald-300" : "text-purple-200"
+          }">
+            ${idx === 0 ? "#1 First" : "#" + (idx + 1)}
+          </span>
         </div>`
         )
         .join("");
@@ -681,6 +738,7 @@
         const payload = {
           mode: currentMode,
           prompt,
+          // Sends referenceImages in exact serial order (#1 first, #2 second...)
           referenceImages: referenceImages.map((r) => r.dataUrl),
           duration: durationVal,
           audio: document.getElementById("audioSelect").value === "true",
