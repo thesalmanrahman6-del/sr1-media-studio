@@ -1,5 +1,20 @@
 import { getStore } from "@netlify/blobs";
 
+function dataUrlToBlob(dataUrl) {
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+  if (!match) {
+    throw new Error("Invalid reference image format.");
+  }
+  const mimeType = match[1];
+  const base64Data = match[2];
+  const buffer = Buffer.from(base64Data, "base64");
+  const ext = mimeType.split("/")[1] || "png";
+  return {
+    blob: new Blob([buffer], { type: mimeType }),
+    filename: `ref.${ext}`
+  };
+}
+
 export default async (req) => {
   const adminPin = process.env.STUDIO_PIN || "1234";
   const providedPin = req.headers.get("x-studio-pin");
@@ -65,7 +80,7 @@ export default async (req) => {
     return Response.json({ deleted: true });
   }
 
-  // POST: Save reference asset, Poll task, or Submit generation
+  // POST: Save reference asset, Poll video task, or Submit generation
   if (req.method === "POST") {
     try {
       const body = await req.json();
@@ -83,24 +98,24 @@ export default async (req) => {
         return Response.json({ saved: true, ref: record });
       }
 
-      let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
-      rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
-      const apiKey = process.env.WIZZX_API_KEY;
-
-      if (!apiKey) {
-        return Response.json(
-          { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
-          { status: 400 }
-        );
-      }
-
-      // 1. Poll Wizzx Task Status
+      // 1. Poll Wizzx Task Status (For Video Studio)
       if (body.action === "poll") {
+        let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+        rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
+        const wizzxKey = process.env.WIZZX_API_KEY;
+
+        if (!wizzxKey) {
+          return Response.json(
+            { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
+            { status: 400 }
+          );
+        }
+
         const pollRes = await fetch(`${rawBase}/api/v1/task/status`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`
+            Authorization: `Bearer ${wizzxKey}`
           },
           body: JSON.stringify({ task_id: body.taskId })
         });
@@ -146,7 +161,19 @@ export default async (req) => {
       const refs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
 
       if (isVideo) {
-        const singleRef = refs.slice(0, 1); // Seedance 2.0 Mini max 1 ref
+        // VIDEO STUDIO -> Wizzx.ai (seedance-2.0-mini)
+        let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+        rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
+        const wizzxKey = process.env.WIZZX_API_KEY;
+
+        if (!wizzxKey) {
+          return Response.json(
+            { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
+            { status: 400 }
+          );
+        }
+
+        const singleRef = refs.slice(0, 1);
         const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
         const hasRef = singleRef.length > 0;
         const payload = {
@@ -163,7 +190,7 @@ export default async (req) => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`
+            Authorization: `Bearer ${wizzxKey}`
           },
           body: JSON.stringify(payload)
         });
@@ -186,61 +213,104 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // GPT Image 2.5: flare (fast) or sunburst (fine editing), up to 16 refs
-        const imageRefs = refs.slice(0, 16);
-        const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
-        const version = body.version === "sunburst" ? "sunburst" : "flare";
-        const taskIds = [];
-
-        // Enhance prompt adherence when strict instruction mode is enabled
-        let finalPrompt = body.prompt;
-        if (body.strictPrompt !== false) {
-          finalPrompt = `${body.prompt}
-
-[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Do not substitute shirt types (e.g., keep collared button-up shirt distinct from t-shirt/tee) or alter requested colors.]`;
+        // IMAGE STUDIO -> Official OpenAI API (GPT Image 2.5 Sunburst profile)
+        const openaiKey = process.env.OPENAI_API_KEY;
+        if (!openaiKey) {
+          return Response.json(
+            { error: "Netlify-তে OPENAI_API_KEY সেট করা নেই। Environment Variables-এ OPENAI_API_KEY যোগ করুন।" },
+            { status: 400 }
+          );
         }
 
-        // Submit all batch tasks in parallel for faster response
-        const requests = Array.from({ length: batchCount }, () => {
-          const payload = {
-            prompt: finalPrompt,
-            version,
-            aspect_ratio: "9:16",
-            resolution: "1K",
-            ...(imageRefs.length > 0 ? { image_urls: imageRefs } : {})
-          };
+        const imageRefs = refs.slice(0, 16);
+        const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
+        const openaiModel = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5";
 
-          return fetch(`${rawBase}/api/v1/task/submit/gpt-image-2.5`, {
+        let finalPrompt = body.prompt;
+        if (body.strictPrompt !== false) {
+          finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
+        }
+
+        let openaiData;
+        if (imageRefs.length > 0) {
+          const formData = new FormData();
+          formData.append("model", openaiModel);
+          formData.append("prompt", finalPrompt);
+          formData.append("n", String(batchCount));
+          formData.append("size", "1024x1536"); // 9:16 vertical portrait
+          formData.append("quality", "high");
+          formData.append("input_fidelity", "high");
+
+          imageRefs.forEach((dataUrl, idx) => {
+            const { blob, filename } = dataUrlToBlob(dataUrl);
+            formData.append("image[]", blob, `ref_${idx + 1}_${filename}`);
+          });
+
+          const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${openaiKey}`
+            },
+            body: formData
+          });
+          openaiData = await oaiRes.json();
+
+          if (!oaiRes.ok) {
+            return Response.json(
+              { error: openaiData.error?.message || "OpenAI Image Edit failed", raw: openaiData },
+              { status: oaiRes.status }
+            );
+          }
+        } else {
+          const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${apiKey}`
+              Authorization: `Bearer ${openaiKey}`
             },
-            body: JSON.stringify(payload)
-          }).then((r) => r.json().then((d) => ({ ok: r.ok, status: r.status, data: d })));
-        });
+            body: JSON.stringify({
+              model: openaiModel,
+              prompt: finalPrompt,
+              n: batchCount,
+              size: "1024x1536", // 9:16 vertical portrait
+              quality: "high"
+            })
+          });
+          openaiData = await oaiRes.json();
 
-        const results = await Promise.all(requests);
-        for (const resItem of results) {
-          if (!resItem.ok || (resItem.data.code !== undefined && resItem.data.code !== 0)) {
+          if (!oaiRes.ok) {
             return Response.json(
-              { error: resItem.data.message || resItem.data.error?.message || "Image submission failed", raw: resItem.data },
-              { status: resItem.ok ? 400 : resItem.status }
+              { error: openaiData.error?.message || "OpenAI Image Generation failed", raw: openaiData },
+              { status: oaiRes.status }
             );
           }
-          const tid = resItem.data.data?.task_id || resItem.data.task_id;
-          if (tid) taskIds.push(tid);
         }
 
-        if (taskIds.length > 0) {
-          const verLabel = version === "flare" ? "Flare Fast" : "Sunburst";
-          return Response.json({
-            status: "processing",
-            taskIds,
-            meta: `9:16 • ${verLabel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`
-          });
+        const imagesList = Array.isArray(openaiData.data) ? openaiData.data : [];
+        if (imagesList.length === 0) {
+          return Response.json({ error: "OpenAI থেকে কোনো ইমেজ পাওয়া যায়নি।" }, { status: 500 });
         }
-        return Response.json({ error: "Task ID পাওয়া যায়নি" }, { status: 500 });
+
+        const savedRecords = [];
+        for (const item of imagesList) {
+          const mediaUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
+          if (!mediaUrl) continue;
+
+          const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const record = {
+            id,
+            type: "image",
+            url: mediaUrl,
+            prompt: body.prompt,
+            model: "gpt-image-2.5-sunburst",
+            meta: `9:16 • OpenAI Sunburst${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
+            createdAt: Date.now()
+          };
+          await store.setJSON(id, record);
+          savedRecords.push(record);
+        }
+
+        return Response.json({ status: "completed", records: savedRecords });
       }
     } catch (err) {
       return Response.json({ error: err.message }, { status: 500 });
