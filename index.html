@@ -122,7 +122,7 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <button onclick="loadGallery()" class="text-xs px-3 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-purple-950/60 border border-purple-500/25 text-emerald-300 transition">
+      <button onclick="loadGallery(true)" class="text-xs px-3 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-purple-950/60 border border-purple-500/25 text-emerald-300 transition">
         ↻ Sync
       </button>
       <button onclick="logoutPin()" class="text-xs px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-rose-950/50 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition" title="Lock Studio">
@@ -150,6 +150,14 @@
         </div>
 
         <div id="galleryGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"></div>
+
+        <!-- Pagination Load More Button -->
+        <div id="loadMoreWrap" class="hidden mt-8 text-center">
+          <button id="loadMoreBtn" onclick="loadMoreGalleryItems()"
+            class="px-6 py-2.5 rounded-2xl bg-zinc-900 hover:bg-purple-950/70 border border-purple-500/35 hover:border-emerald-400 text-xs font-bold text-emerald-300 transition shadow-lg">
+            Load Older Items ↓
+          </button>
+        </div>
       </div>
     </main>
 
@@ -277,7 +285,40 @@
     let savedLibraryRefs = [];
     let drawerTempSelection = [];
     let allItemsCache = [];
+    let modeTotals = { image: 0, video: 0 };
+    let modeHasMore = { image: false, video: false };
+    let isLoadingInitial = false;
     let activePin = sessionStorage.getItem("sr1_studio_pin") || "";
+
+    const CACHE_KEY = "sr1_studio_gallery_cache_v1";
+
+    // Instant 0ms startup hydration from browser localStorage cache
+    function hydrateFromBrowserCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+          allItemsCache = parsed.items;
+          modeTotals = parsed.totals || modeTotals;
+          modeHasMore = parsed.hasMore || modeHasMore;
+          renderFilteredGallery();
+        }
+      } catch (e) {}
+    }
+
+    function persistToBrowserCache() {
+      try {
+        // Store only lightweight HTTP-URL items (never huge dataUrls) so localStorage stays fast
+        const lightweight = allItemsCache
+          .filter((x) => x && x.url && !x.url.startsWith("data:"))
+          .slice(0, 40);
+        localStorage.setItem(
+          CACHE_KEY,
+          JSON.stringify({ items: lightweight, totals: modeTotals, hasMore: modeHasMore })
+        );
+      } catch (e) {}
+    }
 
     function getMaxRefs(mode = currentMode) {
       return mode === "video" ? 1 : 16;
@@ -361,7 +402,8 @@
           sessionStorage.setItem("sr1_studio_pin", pin);
           document.getElementById("pinGate").classList.add("hidden");
           document.getElementById("pinError").classList.add("hidden");
-          loadGallery();
+          hydrateFromBrowserCache();
+          loadGallery(false);
           loadReferenceLibrary();
           renderRefGrid();
         } else {
@@ -486,7 +528,7 @@
         const dataUrl = await compressImageFile(file);
         const cleanName = file.name.replace(/\.[^/.]+$/, "");
         const tempId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const entry = { id: tempId, name: cleanName, dataUrl };
+        const entry = { id: tempId, name: cleanName, dataUrl, thumbUrl: dataUrl };
         modeState[targetMode].referenceImages.push(entry);
         if (currentMode === targetMode) renderRefGrid();
         saveAssetToCloud(cleanName, dataUrl, tempId, targetMode);
@@ -528,7 +570,8 @@
         const data = await res.json();
         savedLibraryRefs = (data.refs || []).map((item, idx) => ({
           ...item,
-          id: item.id || `legacy_ref_${idx}_${item.createdAt || Date.now()}`
+          id: item.id || `legacy_ref_${idx}_${item.createdAt || Date.now()}`,
+          thumbUrl: item.thumbUrl || item.dataUrl || `/.netlify/functions/studio/media/${item.id}.png`
         }));
         updateLibBadge();
       } catch (err) {
@@ -665,6 +708,7 @@
           const selIndex = drawerTempSelection.findIndex((s) => String(s.id) === String(item.id));
           const isSelected = selIndex >= 0;
           const serialLabel = selIndex === 0 ? "#1 (First)" : `#${selIndex + 1}`;
+          const imgSrc = item.thumbUrl || item.dataUrl;
           return `
             <div onclick="toggleSelectLibraryItem('${item.id}')"
               class="relative rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-zinc-950 ${
@@ -673,7 +717,7 @@
                   : "border-purple-500/25 hover:border-purple-400/60"
               }">
               <div class="aspect-square bg-black relative">
-                <img src="${item.dataUrl}" class="w-full h-full object-cover" />
+                <img src="${imgSrc}" loading="lazy" class="w-full h-full object-cover" />
                 ${
                   isSelected
                     ? `<div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-emerald-500 text-black font-extrabold text-[10px] shadow">✓ ${serialLabel}</div>`
@@ -733,7 +777,7 @@
         <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border ${
           idx === 0 ? "border-emerald-400 ring-1 ring-emerald-400/50" : "border-purple-500/40"
         } bg-black">
-          <img src="${item.dataUrl}" class="w-full h-full object-cover" title="${item.name || ""}" />
+          <img src="${item.thumbUrl || item.dataUrl}" class="w-full h-full object-cover" title="${item.name || ""}" />
           <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-black/85 hover:bg-rose-600 text-white text-[8px] flex items-center justify-center">
             ✕
           </button>
@@ -747,7 +791,8 @@
         .join("");
     }
 
-    function reuseItem(id) {
+    // Fetches reference images on-demand only when Reuse Prompt is clicked
+    async function reuseItem(id) {
       const item = allItemsCache.find((x) => String(x.id) === String(id));
       if (!item) return;
 
@@ -760,24 +805,34 @@
       promptBox.value = item.prompt || "";
       modeState[targetMode].prompt = item.prompt || "";
 
-      const savedRefs = Array.isArray(item.referenceImages) ? item.referenceImages : [];
-      const maxAllowed = getMaxRefs(targetMode);
-      if (savedRefs.length > 0) {
-        modeState[targetMode].referenceImages = savedRefs.slice(0, maxAllowed).map((dataUrl, idx) => ({
-          id: `reused_${Date.now()}_${idx}`,
-          name: `Reference #${idx + 1}`,
-          dataUrl
-        }));
-      } else {
-        modeState[targetMode].referenceImages = [];
-      }
-
-      renderRefGrid();
       promptBox.focus();
       promptBox.parentElement.classList.add("ring-2", "ring-emerald-400");
       setTimeout(() => {
         promptBox.parentElement.classList.remove("ring-2", "ring-emerald-400");
       }, 900);
+
+      if (item.hasRefs && activePin) {
+        try {
+          const res = await fetch(`/.netlify/functions/studio?type=item_refs&id=${encodeURIComponent(id)}`, {
+            headers: { "x-studio-pin": activePin }
+          });
+          const data = await res.json();
+          const savedRefs = Array.isArray(data.referenceImages) ? data.referenceImages : [];
+          const maxAllowed = getMaxRefs(targetMode);
+          modeState[targetMode].referenceImages = savedRefs.slice(0, maxAllowed).map((dataUrl, idx) => ({
+            id: `reused_${Date.now()}_${idx}`,
+            name: `Reference #${idx + 1}`,
+            dataUrl,
+            thumbUrl: dataUrl
+          }));
+          renderRefGrid();
+        } catch (e) {
+          console.error(e);
+        }
+      } else {
+        modeState[targetMode].referenceImages = [];
+        renderRefGrid();
+      }
     }
 
     function mergeNewRecordsToCache(records) {
@@ -786,6 +841,13 @@
       const fresh = records.filter((r) => r && !existingIds.has(String(r.id)));
       if (fresh.length > 0) {
         allItemsCache = [...fresh, ...allItemsCache];
+        for (const r of fresh) {
+          const m = (r.type || "").toLowerCase();
+          if (m === "image" || m === "video") {
+            modeTotals[m] = (modeTotals[m] || 0) + 1;
+          }
+        }
+        persistToBrowserCache();
       }
     }
 
@@ -797,7 +859,9 @@
 
       const durationVal = Number(document.getElementById("durSlider").value) || 5;
       const strictPrompt = document.getElementById("strictPromptCheck")?.checked !== false;
-      const activeRefUrls = modeState[jobMode].referenceImages.map((r) => r.dataUrl);
+      const selectedRefs = modeState[jobMode].referenceImages;
+      const activeRefUrls = selectedRefs.map((r) => r.dataUrl || "");
+      const activeRefIds = selectedRefs.map((r) => r.id || "");
       const batchCount = jobMode === "image" ? selectedCount : 1;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
       const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
@@ -808,7 +872,7 @@
         startedAt: Date.now(),
         prompt,
         count: batchCount,
-        previewRef: activeRefUrls[0] || "",
+        previewRef: selectedRefs[0]?.thumbUrl || selectedRefs[0]?.dataUrl || "",
         model: jobMode === "image" ? imageModel : "seedance-2.0-mini"
       });
       updateStatusUI();
@@ -819,6 +883,7 @@
           mode: jobMode,
           prompt,
           referenceImages: activeRefUrls,
+          referenceIds: activeRefIds,
           duration: durationVal,
           audio: audioEnabled,
           count: batchCount,
@@ -849,7 +914,7 @@
         const taskList = data.taskIds || (data.taskId ? [data.taskId] : []);
         if (taskList.length > 0) {
           await Promise.all(
-            taskList.map((tid) => pollTask(tid, jobMode, prompt, data.meta, durationVal, activeRefUrls))
+            taskList.map((tid) => pollTask(tid, jobMode, prompt, data.meta, durationVal, activeRefIds))
           );
         }
       } catch (err) {
@@ -861,7 +926,7 @@
       }
     }
 
-    async function pollTask(taskId, jobMode, prompt, meta, durationVal, usedRefs = []) {
+    async function pollTask(taskId, jobMode, prompt, meta, durationVal, usedRefIds = []) {
       for (let i = 0; i < 90; i++) {
         await new Promise((r) => setTimeout(r, 3000));
         const res = await fetch("/.netlify/functions/studio", {
@@ -875,7 +940,7 @@
             taskId,
             mode: jobMode,
             prompt,
-            referenceImages: usedRefs,
+            referenceIds: usedRefIds,
             model: "seedance-2.0-mini",
             meta: meta || `${durationVal}s • 720p • 9:16`
           })
@@ -903,26 +968,84 @@
         },
         body: JSON.stringify({ id })
       });
+      const target = allItemsCache.find((x) => String(x.id) === String(id));
+      if (target) {
+        const m = (target.type || "").toLowerCase();
+        if (modeTotals[m] > 0) modeTotals[m] -= 1;
+      }
       allItemsCache = allItemsCache.filter((x) => String(x.id) !== String(id));
+      persistToBrowserCache();
       renderFilteredGallery();
     }
 
-    async function loadGallery() {
+    // Fast parallel fetch of latest 20 images & 20 videos (lightweight JSON without Base64 bloat!)
+    async function loadGallery(forceRefresh = false) {
       if (!activePin) return;
+      if (allItemsCache.length === 0) {
+        isLoadingInitial = true;
+        renderFilteredGallery();
+      }
+
       try {
-        const res = await fetch("/.netlify/functions/studio", {
-          headers: { "x-studio-pin": activePin }
-        });
-        const data = await res.json();
-        const serverItems = data.items || [];
+        const [imgRes, vidRes] = await Promise.all([
+          fetch("/.netlify/functions/studio?mode=image&limit=20&offset=0", {
+            headers: { "x-studio-pin": activePin }
+          }),
+          fetch("/.netlify/functions/studio?mode=video&limit=20&offset=0", {
+            headers: { "x-studio-pin": activePin }
+          })
+        ]);
+
+        const [imgData, vidData] = await Promise.all([imgRes.json(), vidRes.json()]);
+        const serverItems = [...(imgData.items || []), ...(vidData.items || [])];
         const serverIds = new Set(serverItems.map((x) => String(x.id)));
+
         const recentLocal = allItemsCache.filter(
           (x) => !serverIds.has(String(x.id)) && Date.now() - (x.createdAt || 0) < 30000
         );
-        allItemsCache = [...recentLocal, ...serverItems];
-        renderFilteredGallery();
+
+        allItemsCache = [...recentLocal, ...serverItems].sort(
+          (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+        );
+        modeTotals.image = imgData.total ?? serverItems.filter((x) => x.type === "image").length;
+        modeTotals.video = vidData.total ?? serverItems.filter((x) => x.type === "video").length;
+        modeHasMore.image = Boolean(imgData.hasMore);
+        modeHasMore.video = Boolean(vidData.hasMore);
+
+        persistToBrowserCache();
       } catch (e) {
         console.error(e);
+      } finally {
+        isLoadingInitial = false;
+        renderFilteredGallery();
+      }
+    }
+
+    async function loadMoreGalleryItems() {
+      if (!activePin) return;
+      const btn = document.getElementById("loadMoreBtn");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Loading...";
+      }
+      try {
+        const currentCount = allItemsCache.filter((x) => (x.type || "").toLowerCase() === currentMode).length;
+        const res = await fetch(
+          `/.netlify/functions/studio?mode=${currentMode}&limit=20&offset=${currentCount}`,
+          { headers: { "x-studio-pin": activePin } }
+        );
+        const data = await res.json();
+        const existingIds = new Set(allItemsCache.map((x) => String(x.id)));
+        const more = (data.items || []).filter((x) => !existingIds.has(String(x.id)));
+        allItemsCache = [...allItemsCache, ...more];
+        modeHasMore[currentMode] = Boolean(data.hasMore);
+        if (typeof data.total === "number") modeTotals[currentMode] = data.total;
+        renderFilteredGallery();
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Load Older Items ↓";
+        }
       }
     }
 
@@ -936,7 +1059,32 @@
 
       const activeJobs = modeState[activeTabMode].activeJobs || [];
       const label = activeTabMode === "video" ? "videos" : "images";
-      document.getElementById("itemCount").textContent = `${filtered.length} ${label}`;
+      const totalCount = Math.max(modeTotals[activeTabMode] || 0, filtered.length);
+      document.getElementById("itemCount").textContent = `${totalCount} ${label}`;
+
+      const loadMoreWrap = document.getElementById("loadMoreWrap");
+      if (loadMoreWrap) {
+        loadMoreWrap.classList.toggle("hidden", !modeHasMore[activeTabMode]);
+      }
+
+      // Show sleek initial skeleton cards if loading for the very first time
+      if (isLoadingInitial && filtered.length === 0 && activeJobs.length === 0) {
+        grid.innerHTML = Array.from({ length: 5 })
+          .map(
+            () => `
+          <div class="bg-zinc-950/90 border border-purple-500/20 rounded-2xl overflow-hidden flex flex-col">
+            <div class="aspect-[9/16] bg-zinc-900/90 relative overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-r from-transparent via-purple-500/10 to-transparent shimmer-bar"></div>
+            </div>
+            <div class="p-3.5 space-y-2">
+              <div class="h-3 w-4/5 rounded-full bg-zinc-800 animate-pulse"></div>
+              <div class="h-3 w-2/5 rounded-full bg-zinc-900 animate-pulse"></div>
+            </div>
+          </div>`
+          )
+          .join("");
+        return;
+      }
 
       const skeletonCards = [];
       for (const job of activeJobs) {
@@ -981,13 +1129,13 @@
           <div class="aspect-[9/16] bg-zinc-900 relative overflow-hidden">
             ${
               item.type === "video"
-                ? `<video src="${item.url}" controls loop playsinline class="w-full h-full object-cover"></video>`
+                ? `<video src="${item.url}" controls loop preload="metadata" playsinline class="w-full h-full object-cover"></video>`
                 : `
                   <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-purple-950/50 via-zinc-900 to-emerald-950/40 flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-300">
                     <div class="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
                     <span class="text-[10px] font-semibold text-emerald-300">Loading Image...</span>
                   </div>
-                  <img src="${item.url}"
+                  <img src="${item.url}" loading="lazy"
                     onload="const el=document.getElementById('loader_${item.id}'); if(el){ el.style.opacity='0'; setTimeout(()=>el.remove(), 300); } this.classList.remove('opacity-0');"
                     onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class=\'text-[10px] text-rose-400\'>Preview unavailable</span>';"
                     class="w-full h-full object-cover opacity-0 transition-opacity duration-500" />

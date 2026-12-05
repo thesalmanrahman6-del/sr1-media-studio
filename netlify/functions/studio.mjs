@@ -23,10 +23,66 @@ function dataUrlToBlob(dataUrl) {
 export default async (req) => {
   const url = new URL(req.url);
   const store = getStore("sr1-media-studio-vault");
+  const binaryStore = getStore("sr1-media-studio-binary");
   const refStore = getStore("sr1-media-studio-refs");
   const publicTempStore = getStore("sr1-media-studio-public-refs");
 
-  // Public HTTPS Image Bridge for Wizzx.ai Video API
+  // 1. Fast Binary Media Endpoint (Serves generated images & saved character thumbnails via browser-cached HTTP)
+  if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
+    try {
+      let mediaId = url.searchParams.get("media_id");
+      if (!mediaId && url.pathname.includes("/media/")) {
+        const lastPart = url.pathname.split("/media/")[1] || "";
+        mediaId = lastPart.replace(/\.[a-zA-Z0-9]+$/, "");
+      }
+      if (!mediaId) return new Response("Missing media ID", { status: 400 });
+
+      // Check new lightweight binary store first
+      const binRecord = await binaryStore.get(mediaId, { type: "json" });
+      if (binRecord && binRecord.dataUrl) {
+        const { mimeType, buffer } = parseDataUrl(binRecord.dataUrl);
+        return new Response(buffer, {
+          status: 200,
+          headers: {
+            "Content-Type": mimeType,
+            "Cache-Control": "public, max-age=31536000, immutable"
+          }
+        });
+      }
+
+      // Fallback for legacy gallery records stored directly in main vault
+      const legacyRecord = await store.get(mediaId, { type: "json" });
+      if (legacyRecord && legacyRecord.url && legacyRecord.url.startsWith("data:")) {
+        const { mimeType, buffer } = parseDataUrl(legacyRecord.url);
+        return new Response(buffer, {
+          status: 200,
+          headers: {
+            "Content-Type": mimeType,
+            "Cache-Control": "public, max-age=31536000, immutable"
+          }
+        });
+      }
+
+      // Fallback for saved character reference image
+      const refRecord = await refStore.get(mediaId, { type: "json" });
+      if (refRecord && refRecord.dataUrl) {
+        const { mimeType, buffer } = parseDataUrl(refRecord.dataUrl);
+        return new Response(buffer, {
+          status: 200,
+          headers: {
+            "Content-Type": mimeType,
+            "Cache-Control": "public, max-age=31536000, immutable"
+          }
+        });
+      }
+
+      return new Response("Media not found", { status: 404 });
+    } catch (err) {
+      return new Response("Error serving media: " + err.message, { status: 500 });
+    }
+  }
+
+  // 2. Public HTTPS Image Bridge for Wizzx.ai Video API
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -34,9 +90,8 @@ export default async (req) => {
         const lastPart = url.pathname.split("/img/")[1] || "";
         imgId = lastPart.replace(/\.[a-zA-Z0-9]+$/, "");
       }
-      if (!imgId) {
-        return new Response("Missing image ID", { status: 400 });
-      }
+      if (!imgId) return new Response("Missing image ID", { status: 400 });
+
       const record = await publicTempStore.get(imgId, { type: "json" });
       if (!record || !record.dataUrl) {
         return new Response("Image not found", { status: 404 });
@@ -69,15 +124,46 @@ export default async (req) => {
     return Response.json({ verified: true });
   }
 
-  // GET: Fetch generated gallery items OR saved character/reference library
+  // GET: Ultra-fast lightweight metadata list (strips heavy Base64 strings from JSON response!)
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
+
+    // Fetch a single item's full details + reference images only when Reuse Prompt is clicked
+    if (type === "item_refs") {
+      const itemId = url.searchParams.get("id");
+      if (!itemId) return Response.json({ referenceImages: [] });
+      const record = await store.get(itemId, { type: "json" });
+      if (!record) return Response.json({ referenceImages: [] });
+
+      let resolvedRefs = [];
+      if (Array.isArray(record.referenceIds) && record.referenceIds.length > 0) {
+        const loaded = await Promise.all(
+          record.referenceIds.map(async (rid) => {
+            const r = await refStore.get(rid, { type: "json" });
+            return r?.dataUrl || null;
+          })
+        );
+        resolvedRefs = loaded.filter(Boolean);
+      } else if (Array.isArray(record.referenceImages)) {
+        resolvedRefs = record.referenceImages;
+      }
+      return Response.json({ referenceImages: resolvedRefs });
+    }
 
     if (type === "refs") {
       try {
         const { blobs } = await refStore.list();
         const refs = await Promise.all(
-          blobs.map(async (b) => await refStore.get(b.key, { type: "json" }))
+          blobs.map(async (b) => {
+            const r = await refStore.get(b.key, { type: "json" });
+            if (!r) return null;
+            return {
+              id: r.id,
+              name: r.name,
+              thumbUrl: `/.netlify/functions/studio/media/${r.id}.png`,
+              createdAt: r.createdAt
+            };
+          })
         );
         const validRefs = refs
           .filter(Boolean)
@@ -88,21 +174,69 @@ export default async (req) => {
       }
     }
 
+    // Fetch single ref full dataUrl on-demand when selected
+    if (type === "ref_data") {
+      const refId = url.searchParams.get("id");
+      if (!refId) return Response.json({ error: "Missing id" }, { status: 400 });
+      const r = await refStore.get(refId, { type: "json" });
+      return Response.json({ ref: r || null });
+    }
+
     try {
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 20, 5), 100);
+      const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
+      const filterMode = url.searchParams.get("mode"); // optional "image" or "video"
+
       const { blobs } = await store.list();
-      const items = await Promise.all(
-        blobs.map(async (b) => await store.get(b.key, { type: "json" }))
+      const rawItems = await Promise.all(
+        blobs.map(async (b) => {
+          const item = await store.get(b.key, { type: "json" });
+          if (!item) return null;
+
+          // Migrate heavy inline Base64 URL to fast binary URL automatically on read!
+          let cleanUrl = item.url || "";
+          if (cleanUrl.startsWith("data:")) {
+            cleanUrl = `/.netlify/functions/studio/media/${item.id}.png`;
+          }
+
+          return {
+            id: item.id,
+            type: item.type,
+            url: cleanUrl,
+            prompt: item.prompt,
+            model: item.model,
+            meta: item.meta,
+            hasRefs: Boolean(
+              (Array.isArray(item.referenceIds) && item.referenceIds.length > 0) ||
+              (Array.isArray(item.referenceImages) && item.referenceImages.length > 0)
+            ),
+            createdAt: item.createdAt
+          };
+        })
       );
-      const validItems = items
+
+      let validItems = rawItems
         .filter(Boolean)
         .sort((a, b) => b.createdAt - a.createdAt);
-      return Response.json({ items: validItems });
+
+      if (filterMode === "image" || filterMode === "video") {
+        validItems = validItems.filter((x) => (x.type || "").toLowerCase() === filterMode);
+      }
+
+      const total = validItems.length;
+      const paged = validItems.slice(offset, offset + limit);
+
+      return Response.json({
+        items: paged,
+        total,
+        hasMore: offset + limit < total
+      });
     } catch (err) {
-      return Response.json({ items: [], error: err.message }, { status: 500 });
+      return Response.json({ items: [], total: 0, hasMore: false, error: err.message }, { status: 500 });
     }
   }
 
-  // DELETE: Delete generated media OR saved reference asset
+  // DELETE: Delete generated media (metadata + binary) OR saved reference asset
   if (req.method === "DELETE") {
     const { id, target } = await req.json();
     if (id) {
@@ -110,6 +244,7 @@ export default async (req) => {
         await refStore.delete(id);
       } else {
         await store.delete(id);
+        await binaryStore.delete(id).catch(() => {});
       }
     }
     return Response.json({ deleted: true });
@@ -129,7 +264,15 @@ export default async (req) => {
           createdAt: Date.now()
         };
         await refStore.setJSON(id, record);
-        return Response.json({ saved: true, ref: record });
+        return Response.json({
+          saved: true,
+          ref: {
+            id,
+            name: record.name,
+            thumbUrl: `/.netlify/functions/studio/media/${id}.png`,
+            createdAt: record.createdAt
+          }
+        });
       }
 
       // 1. Poll Wizzx Task Status (Video Studio)
@@ -170,7 +313,7 @@ export default async (req) => {
 
         if (status === "SUCCEEDED" || finalUrls.length > 0) {
           const savedRecords = [];
-          const usedRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
+          const usedRefIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
           for (const mediaUrl of finalUrls) {
             const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             const record = {
@@ -180,7 +323,7 @@ export default async (req) => {
               prompt: body.prompt,
               model: body.model,
               meta: body.meta,
-              referenceImages: usedRefs,
+              referenceIds: usedRefIds,
               createdAt: Date.now()
             };
             await store.setJSON(id, record);
@@ -194,7 +337,23 @@ export default async (req) => {
 
       // 2. Submit New Job
       const isVideo = body.mode === "video";
-      const refs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
+      // Accept either full dataUrls or refIds (resolving refIds from cloud store so browser uploads minimal payload!)
+      const rawRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
+      const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
+
+      async function resolveAllRefDataUrls(limit) {
+        const resolved = [];
+        for (let i = 0; i < Math.min(rawRefs.length, limit); i++) {
+          const item = rawRefs[i];
+          if (item && (item.startsWith("data:") || item.startsWith("http"))) {
+            resolved.push(item);
+          } else if (refIds[i]) {
+            const r = await refStore.get(refIds[i], { type: "json" });
+            if (r?.dataUrl) resolved.push(r.dataUrl);
+          }
+        }
+        return resolved;
+      }
 
       if (isVideo) {
         // VIDEO STUDIO -> Wizzx.ai (seedance-2.0-mini)
@@ -209,13 +368,13 @@ export default async (req) => {
           );
         }
 
-        const singleRef = refs.slice(0, 1);
+        const singleRefList = await resolveAllRefDataUrls(1);
         const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
-        const hasRef = singleRef.length > 0;
+        const hasRef = singleRefList.length > 0;
 
         let publicImageUrls = [];
         if (hasRef) {
-          const rawImg = singleRef[0];
+          const rawImg = singleRefList[0];
           if (rawImg.startsWith("http://") || rawImg.startsWith("https://")) {
             publicImageUrls = [rawImg];
           } else {
@@ -264,7 +423,7 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (gpt-image-2.6-sunburst, gpt-image-2.6-flare, gpt-image-2.5-sunburst)
+        // IMAGE STUDIO -> Official OpenAI API (Stores binary separately for instant gallery loading!)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -273,7 +432,7 @@ export default async (req) => {
           );
         }
 
-        const imageRefs = refs.slice(0, 16);
+        const imageRefs = await resolveAllRefDataUrls(16);
         const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
         const validModels = [
           "gpt-image-2.6-sunburst",
@@ -352,22 +511,36 @@ export default async (req) => {
 
         const savedRecords = [];
         for (const item of imagesList) {
-          const mediaUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
-          if (!mediaUrl) continue;
+          const rawDataUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
+          if (!rawDataUrl) continue;
 
           const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const lightweightUrl = rawDataUrl.startsWith("data:")
+            ? `/.netlify/functions/studio/media/${id}.png`
+            : rawDataUrl;
+
+          // Store heavy image bytes in separate binary store so gallery metadata stays tiny (~200 bytes!)
+          if (rawDataUrl.startsWith("data:")) {
+            await binaryStore.setJSON(id, { dataUrl: rawDataUrl });
+          }
+
           const record = {
             id,
             type: "image",
-            url: mediaUrl,
+            url: lightweightUrl,
             prompt: body.prompt,
             model: resolvedModel,
             meta: `9:16 • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
-            referenceImages: imageRefs,
+            referenceIds: refIds.slice(0, 16),
             createdAt: Date.now()
           };
           await store.setJSON(id, record);
-          savedRecords.push(record);
+
+          // Return rawDataUrl once in immediate response so browser shows it in 0ms without even 1 extra fetch
+          savedRecords.push({
+            ...record,
+            url: rawDataUrl
+          });
         }
 
         return Response.json({ status: "completed", records: savedRecords });
