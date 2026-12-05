@@ -4,17 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SR1 Media Studio</title>
+  <!-- Browser Tab Favicon using SR1 Logo -->
+  <link rel="icon" type="image/svg+xml" href="./sr1-logo.svg" />
+  <link rel="apple-touch-icon" href="./sr1-logo.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    /* SR1 Brand Color Scheme: Charcoal (#181818 / #111111) + Neon Lime-Green (#c6ff42) */
     body {
-      background: radial-gradient(circle at top, #130924 0%, #050507 50%, #04130d 100%);
+      background: radial-gradient(circle at top, #232818 0%, #141414 48%, #0d0d0d 100%);
       color: #f4f4f5;
       font-family: system-ui, -apple-system, sans-serif;
     }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: #070709; }
-    ::-webkit-scrollbar-thumb { background: #2e1065; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+    ::-webkit-scrollbar-track { background: #111111; }
+    ::-webkit-scrollbar-thumb { background: #364122; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #c6ff42; }
     @keyframes shimmerSweep {
       0% { transform: translateX(-100%); }
       100% { transform: translateX(100%); }
@@ -24,14 +28,14 @@
     }
   </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden selection:bg-emerald-500 selection:text-black">
+<body class="h-screen flex flex-col overflow-hidden selection:bg-[#c6ff42] selection:text-[#181818]">
 
-  <!-- PIN Lock Gate Screen -->
-  <div id="pinGate" class="fixed inset-0 z-50 bg-[#050507]/95 backdrop-blur-xl flex items-center justify-center p-4">
-    <div class="max-w-sm w-full bg-zinc-950/90 border border-purple-500/30 rounded-3xl p-8 text-center space-y-6 shadow-[0_0_50px_rgba(139,92,246,0.18)]">
-      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-[#c6ff42]/50 shadow-lg shadow-[#c6ff42]/20" />
+  <!-- PIN Lock Gate Screen (SR1 Charcoal & Neon Lime Theme) -->
+  <div id="pinGate" class="fixed inset-0 z-50 bg-[#0d0d0d]/95 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="max-w-sm w-full bg-[#1a1a1a]/95 border border-[#c6ff42]/35 rounded-3xl p-8 text-center space-y-6 shadow-[0_0_55px_rgba(198,255,66,0.16)]">
+      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-[#c6ff42]/60 shadow-lg shadow-[#c6ff42]/20" />
       <div>
-        <h2 class="text-xl font-bold bg-gradient-to-r from-purple-300 via-white to-emerald-300 bg-clip-text text-transparent">
+        <h2 class="text-xl font-extrabold bg-gradient-to-r from-[#c6ff42] via-white to-[#a3e635] bg-clip-text text-transparent">
           SR1 Media Studio
         </h2>
         <p class="text-xs text-zinc-400 mt-1.5">Enter Team Access PIN to unlock studio</p>
@@ -39,9 +43,9 @@
       <div class="space-y-3">
         <input id="pinInput" type="password" inputmode="numeric" placeholder="••••••"
           onkeydown="if(event.key==='Enter') verifyPin()"
-          class="w-full text-center tracking-[0.45em] text-lg font-bold rounded-2xl bg-black/80 border border-purple-500/30 focus:border-emerald-400 focus:outline-none py-3.5 text-emerald-300 transition" />
+          class="w-full text-center tracking-[0.45em] text-lg font-bold rounded-2xl bg-[#111111] border border-[#c6ff42]/35 focus:border-[#c6ff42] focus:outline-none py-3.5 text-[#c6ff42] transition" />
         <p id="pinError" class="hidden text-xs text-rose-400">Incorrect PIN. Access denied.</p>
-        <button id="unlockBtn" onclick="verifyPin()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 text-sm font-bold text-white shadow-lg shadow-purple-600/25 transition">
+        <button id="unlockBtn" onclick="verifyPin()" class="w-full py-3.5 rounded-2xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-sm font-extrabold text-[#181818] shadow-lg shadow-[#c6ff42]/20 transition cursor-pointer">
           Unlock Studio
         </button>
       </div>
@@ -51,13 +55,13 @@
   <!-- Side Drawer: Uploaded Reference Image & Characters -->
   <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex">
     <div onclick="closeLibraryDrawer()" class="flex-1 bg-black/75 backdrop-blur-sm"></div>
-    <div class="w-full max-w-md bg-[#09080f] border-l border-purple-500/30 h-full flex flex-col shadow-2xl relative z-50">
-      <div class="p-4 border-b border-purple-500/20 flex items-center justify-between">
+    <div class="w-full max-w-md bg-[#161616] border-l border-[#c6ff42]/30 h-full flex flex-col shadow-2xl relative z-50">
+      <div class="p-4 border-b border-[#c6ff42]/20 flex items-center justify-between">
         <div>
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
             <span>🎭 Uploaded Reference Image & Characters</span>
           </h3>
-          <p id="drawerLimitHint" class="text-[11px] text-emerald-400 mt-0.5">
+          <p id="drawerLimitHint" class="text-[11px] text-[#c6ff42] mt-0.5">
             Click characters one by one in your desired order (1st click = Image #1)
           </p>
         </div>
@@ -66,66 +70,66 @@
         </button>
       </div>
 
-      <div class="p-3.5 border-b border-purple-500/15 bg-purple-950/15 space-y-2">
+      <div class="p-3.5 border-b border-[#c6ff42]/15 bg-[#1e2118]/50 space-y-2">
         <div class="flex gap-2">
           <input id="newCharName" type="text" placeholder="Character / Asset name (e.g. Peigengoo)"
-            class="flex-1 rounded-xl bg-black/80 border border-purple-500/30 focus:border-emerald-400 focus:outline-none px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600" />
+            class="flex-1 rounded-xl bg-[#111111] border border-[#c6ff42]/30 focus:border-[#c6ff42] focus:outline-none px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500" />
           <button type="button" onclick="document.getElementById('libUploadInput').click()" id="libUploadBtn"
-            class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 text-xs font-semibold text-white shrink-0 transition">
+            class="px-3.5 py-2 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-xs font-extrabold text-[#181818] shrink-0 transition cursor-pointer">
             + Upload
           </button>
           <input type="file" id="libUploadInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="uploadToLibrary(event)" />
         </div>
-        <p class="text-[10px] text-zinc-500">Saved characters stay synced for your whole team.</p>
+        <p class="text-[10px] text-zinc-400">Saved characters stay synced for your whole team.</p>
       </div>
 
       <div id="libraryGrid" class="flex-1 p-4 overflow-y-auto grid grid-cols-3 gap-3 content-start"></div>
 
-      <div class="px-4 pt-3.5 pb-16 border-t border-purple-500/25 bg-[#07060c] flex items-center justify-between gap-2 relative z-50">
+      <div class="px-4 pt-3.5 pb-16 border-t border-[#c6ff42]/25 bg-[#111111] flex items-center justify-between gap-2 relative z-50">
         <div class="flex items-center gap-2">
-          <span id="drawerSelectedCount" class="text-xs text-emerald-300 font-bold">
+          <span id="drawerSelectedCount" class="text-xs text-[#c6ff42] font-bold">
             0 selected
           </span>
           <button type="button" id="drawerClearBtn" onclick="clearDrawerSelection()" class="hidden text-[11px] text-rose-400 hover:underline">
             Clear
           </button>
         </div>
-        <button type="button" onclick="confirmLibrarySelection()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 text-xs font-bold text-white shadow-lg shadow-emerald-500/30 transition cursor-pointer">
+        <button type="button" onclick="confirmLibrarySelection()" class="px-6 py-2.5 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-xs font-extrabold text-[#181818] shadow-lg shadow-[#c6ff42]/25 transition cursor-pointer">
           ✓ Selected Done
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Top Navbar (Image Studio FIRST, Video Studio SECOND) -->
-  <header class="h-14 border-b border-purple-500/20 bg-black/60 backdrop-blur-md px-5 flex items-center justify-between shrink-0 z-20">
+  <!-- Top Navbar (Image Studio FIRST, Video Studio SECOND, SR1 Charcoal & Neon Lime Theme) -->
+  <header class="h-14 border-b border-[#c6ff42]/20 bg-[#141414]/85 backdrop-blur-md px-5 flex items-center justify-between shrink-0 z-20">
     <div class="flex items-center gap-2.5">
-      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-9 h-9 rounded-xl object-cover border border-[#c6ff42]/50 shadow-md shadow-[#c6ff42]/20" />
+      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-9 h-9 rounded-xl object-cover border border-[#c6ff42]/60 shadow-md shadow-[#c6ff42]/15" />
       <div>
-        <h1 class="font-bold text-sm tracking-tight bg-gradient-to-r from-purple-200 via-white to-emerald-300 bg-clip-text text-transparent">
+        <h1 class="font-extrabold text-sm tracking-tight bg-gradient-to-r from-[#c6ff42] via-white to-[#a3e635] bg-clip-text text-transparent">
           SR1 Media Studio
         </h1>
-        <p class="text-[9px] text-emerald-400/80 font-medium tracking-wider">OPENAI IMAGE • WIZZX VIDEO</p>
+        <p class="text-[9px] text-[#c6ff42]/85 font-semibold tracking-wider">OPENAI IMAGE • WAVESPEED & WIZZX VIDEO</p>
       </div>
     </div>
 
-    <!-- Center Mode Switcher with Independent Active Job Badges -->
-    <div class="flex bg-zinc-950/90 p-1 rounded-2xl border border-purple-500/25 shadow-inner gap-1">
-      <button id="tabImage" onclick="switchMode('image')" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-emerald-500 text-white shadow-md transition flex items-center gap-1.5">
+    <!-- Center Mode Switcher -->
+    <div class="flex bg-[#111111] p-1 rounded-2xl border border-[#c6ff42]/25 shadow-inner gap-1">
+      <button id="tabImage" onclick="switchMode('image')" class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#c6ff42] text-[#181818] shadow-md transition flex items-center gap-1.5 cursor-pointer">
         <span>🖼️ Image Studio</span>
-        <span id="imageTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-black/60 text-[10px] font-mono text-emerald-300">0</span>
+        <span id="imageTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-[#181818] text-[10px] font-mono text-[#c6ff42]">0</span>
       </button>
-      <button id="tabVideo" onclick="switchMode('video')" class="px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-300 transition flex items-center gap-1.5">
+      <button id="tabVideo" onclick="switchMode('video')" class="px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer">
         <span>🎬 Video Studio</span>
-        <span id="videoTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-purple-950 text-[10px] font-mono text-emerald-300">0</span>
+        <span id="videoTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-[#24291a] text-[10px] font-mono text-[#c6ff42]">0</span>
       </button>
     </div>
 
     <div class="flex items-center gap-2">
-      <button onclick="loadGallery(true)" class="text-xs px-3 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-purple-950/60 border border-purple-500/25 text-emerald-300 transition">
+      <button onclick="loadGallery(true)" class="text-xs px-3 py-1.5 rounded-xl bg-[#1c1c1c] hover:bg-[#262b1d] border border-[#c6ff42]/30 text-[#c6ff42] font-semibold transition cursor-pointer">
         ↻ Sync
       </button>
-      <button onclick="logoutPin()" class="text-xs px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-rose-950/50 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition" title="Lock Studio">
+      <button onclick="logoutPin()" class="text-xs px-2.5 py-1.5 rounded-xl bg-[#1c1c1c] hover:bg-rose-950/50 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition cursor-pointer" title="Lock Studio">
         🔒 Lock
       </button>
     </div>
@@ -144,7 +148,7 @@
             </h2>
             <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing only generated 9:16 images (OpenAI Direct)</p>
           </div>
-          <div id="itemCount" class="text-xs font-medium px-3 py-1 rounded-full bg-purple-950/50 border border-purple-500/30 text-emerald-300">
+          <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1e2217] border border-[#c6ff42]/35 text-[#c6ff42]">
             0 images
           </div>
         </div>
@@ -154,7 +158,7 @@
         <!-- Pagination Load More Button -->
         <div id="loadMoreWrap" class="hidden mt-8 text-center">
           <button id="loadMoreBtn" onclick="loadMoreGalleryItems()"
-            class="px-6 py-2.5 rounded-2xl bg-zinc-900 hover:bg-purple-950/70 border border-purple-500/35 hover:border-emerald-400 text-xs font-bold text-emerald-300 transition shadow-lg">
+            class="px-6 py-2.5 rounded-2xl bg-[#1c1c1c] hover:bg-[#252b1b] border border-[#c6ff42]/35 hover:border-[#c6ff42] text-xs font-bold text-[#c6ff42] transition shadow-lg cursor-pointer">
             Load Older Items ↓
           </button>
         </div>
@@ -162,19 +166,19 @@
     </main>
 
     <!-- Google Flow-Style Unified Bottom Prompt & Control Box -->
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-12 pt-6 bg-gradient-to-t from-[#050507] via-[#050507]/90 to-transparent">
-      <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-[#0c0a14]/95 backdrop-blur-2xl border border-purple-500/35 shadow-[0_0_50px_rgba(16,185,129,0.12),0_10px_40px_rgba(0,0,0,0.85)] p-3.5 space-y-2.5">
+    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-12 pt-6 bg-gradient-to-t from-[#0d0d0d] via-[#0d0d0d]/92 to-transparent">
+      <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-[#171717]/95 backdrop-blur-2xl border border-[#c6ff42]/35 shadow-[0_0_50px_rgba(198,255,66,0.10),0_10px_40px_rgba(0,0,0,0.85)] p-3.5 space-y-2.5">
 
         <!-- Row 1: Top Status Strip + Mode-Isolated Active Jobs Pill -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-purple-950/80 border border-purple-500/35 text-purple-300">
+            <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/40 text-[#c6ff42]">
               🔒 gpt-image-2.6-sunburst
             </span>
-            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/35 text-emerald-300">
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
               🔒 9:16
             </span>
-            <span id="selectedRefCountPill" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-zinc-900 border border-purple-500/25 text-zinc-400">
+            <span id="selectedRefCountPill" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400">
               📌 0 / 16 Selected
             </span>
             <button id="promptClearRefsBtn" type="button" onclick="clearAllRefs()" class="hidden text-[11px] text-rose-400 hover:underline px-1">
@@ -184,11 +188,11 @@
 
           <!-- Independent Active Jobs Status -->
           <div class="flex items-center gap-2">
-            <div id="bgOtherModePill" onclick="switchToOtherActiveMode()" class="hidden cursor-pointer px-2.5 py-1 rounded-full bg-purple-950/80 border border-purple-500/40 text-[11px] text-purple-200 hover:border-emerald-400 transition"></div>
-            <div id="statusBox" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <div id="bgOtherModePill" onclick="switchToOtherActiveMode()" class="hidden cursor-pointer px-2.5 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/45 text-[11px] text-[#c6ff42] hover:bg-[#2f3622] transition"></div>
+            <div id="statusBox" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-[#c6ff42]/15 border border-[#c6ff42]/50 text-xs text-[#e5ff99]">
+              <span class="w-2 h-2 rounded-full bg-[#c6ff42] animate-ping"></span>
               <span id="statusText">Generating...</span>
-              <span id="timerText" class="font-mono font-bold text-emerald-300">0.0s</span>
+              <span id="timerText" class="font-mono font-bold text-[#c6ff42]">0.0s</span>
             </div>
           </div>
         </div>
@@ -197,7 +201,7 @@
         <div id="refGrid" class="hidden flex items-center gap-2 overflow-x-auto pb-1 px-1"></div>
 
         <!-- Row 2: Main Prompt Textarea + Non-Blocking Generate Button -->
-        <div class="flex items-end gap-2.5 bg-black/75 border border-purple-500/25 focus-within:border-emerald-400/70 rounded-2xl p-2.5 transition">
+        <div class="flex items-end gap-2.5 bg-[#101010] border border-zinc-800 focus-within:border-[#c6ff42]/75 rounded-2xl p-2.5 transition">
           <textarea id="promptInput" rows="2"
             oninput="syncCurrentPromptToState()"
             onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); generateMedia(); }"
@@ -205,7 +209,7 @@
             class="flex-1 bg-transparent text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none leading-relaxed max-h-28"></textarea>
 
           <button id="genBtn" onclick="generateMedia()"
-            class="px-5 py-3 rounded-xl bg-gradient-to-r from-purple-600 via-violet-600 to-emerald-500 hover:from-purple-500 hover:to-emerald-400 font-bold text-xs sm:text-sm text-white shadow-lg shadow-emerald-500/20 shrink-0 transition cursor-pointer">
+            class="px-5 py-3 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] font-extrabold text-xs sm:text-sm text-[#181818] shadow-lg shadow-[#c6ff42]/20 shrink-0 transition cursor-pointer">
             Generate Image ↑
           </button>
         </div>
@@ -217,52 +221,62 @@
           <div class="flex items-center gap-2 flex-wrap">
             <input type="file" id="refInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleFiles(event)" />
             <button type="button" onclick="document.getElementById('refInput').click()"
-              class="px-3 py-1.5 rounded-xl bg-zinc-900/95 hover:bg-purple-950/60 border border-purple-500/30 hover:border-emerald-400/50 text-[11px] font-semibold text-purple-200 flex items-center gap-1.5 transition">
+              class="px-3 py-1.5 rounded-xl bg-[#1e1e1e] hover:bg-[#262b1d] border border-zinc-700 hover:border-[#c6ff42]/60 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition cursor-pointer">
               <span>+ Upload Ref</span>
-              <span id="refLimitBadge" class="text-[10px] text-emerald-400">(Up to 16)</span>
+              <span id="refLimitBadge" class="text-[10px] text-[#c6ff42]">(Up to 16)</span>
             </button>
 
             <button type="button" onclick="openLibraryDrawer()"
-              class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-950/80 to-emerald-950/70 hover:from-purple-900 hover:to-emerald-900 border border-purple-500/40 hover:border-emerald-400/60 text-[11px] font-semibold text-emerald-200 flex items-center gap-1.5 transition">
+              class="px-3 py-1.5 rounded-xl bg-[#222719] hover:bg-[#2c3320] border border-[#c6ff42]/40 hover:border-[#c6ff42] text-[11px] font-semibold text-[#d9ff80] flex items-center gap-1.5 transition cursor-pointer">
               <span>🎭 Uploaded Reference Image & Characters</span>
-              <span id="savedLibBadge" class="px-1.5 py-0.2 rounded-full bg-black/70 text-[10px] text-emerald-300">Open</span>
+              <span id="savedLibBadge" class="px-1.5 py-0.2 rounded-full bg-[#111111] text-[10px] text-[#c6ff42]">Open</span>
             </button>
           </div>
 
           <!-- Image Controls -->
           <div id="imageControls" class="flex items-center gap-2 flex-wrap">
-            <select id="imageModelSelect" onchange="updateImageModelBadge()" class="rounded-xl bg-zinc-950 border border-purple-500/35 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 focus:border-emerald-400 focus:outline-none">
+            <select id="imageModelSelect" onchange="updateImageModelBadge()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-semibold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none">
               <option value="gpt-image-2.6-sunburst" selected>✨ gpt-image-2.6-sunburst</option>
               <option value="gpt-image-2.6-flare">⚡ gpt-image-2.6-flare</option>
               <option value="gpt-image-2.5-sunburst">☀️ gpt-image-2.5-sunburst</option>
             </select>
 
-            <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-purple-950/40 border border-purple-500/30 text-[11px] text-purple-200 cursor-pointer">
-              <input id="strictPromptCheck" type="checkbox" checked class="w-3.5 h-3.5 accent-emerald-400 cursor-pointer" />
+            <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#1f2318] border border-[#c6ff42]/30 text-[11px] text-zinc-200 cursor-pointer">
+              <input id="strictPromptCheck" type="checkbox" checked class="w-3.5 h-3.5 accent-[#c6ff42] cursor-pointer" />
               <span>🎯 Strict Outfit Lock</span>
             </label>
 
-            <div class="flex items-center bg-zinc-950 p-0.5 rounded-xl border border-purple-500/25">
-              <button type="button" onclick="setCount(1)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/25 text-emerald-300 transition" data-val="1">1 Img</button>
-              <button type="button" onclick="setCount(2)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-emerald-300 transition" data-val="2">2 Img</button>
-              <button type="button" onclick="setCount(3)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-emerald-300 transition" data-val="3">3 Img</button>
-              <button type="button" onclick="setCount(4)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-emerald-300 transition" data-val="4">4 Img</button>
+            <div class="flex items-center bg-[#111111] p-0.5 rounded-xl border border-zinc-800">
+              <button type="button" onclick="setCount(1)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition" data-val="1">1 Img</button>
+              <button type="button" onclick="setCount(2)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition" data-val="2">2 Img</button>
+              <button type="button" onclick="setCount(3)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition" data-val="3">3 Img</button>
+              <button type="button" onclick="setCount(4)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition" data-val="4">4 Img</button>
             </div>
           </div>
 
-          <!-- Video Controls -->
-          <div id="videoControls" class="hidden flex items-center gap-2.5 flex-wrap">
-            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-950 border border-purple-500/25">
-              <span class="text-[11px] text-zinc-400">⏱️</span>
-              <input id="durSlider" type="range" min="4" max="15" value="5" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-20 accent-emerald-400 cursor-pointer" />
-              <span id="durValue" class="text-[11px] font-mono font-bold text-emerald-400 w-6 text-right">5s</span>
+          <!-- Video Controls (Dropdown for Seedance 1.5 Pro vs 2.0 Mini + 480p / 720p selector + Duration + Audio) -->
+          <div id="videoControls" class="hidden flex items-center gap-2 flex-wrap">
+            <!-- Video Model Dropdown -->
+            <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none">
+              <option value="seedance-1.5-pro" selected>🚀 Seedance 1.5 Pro (WaveSpeed)</option>
+              <option value="seedance-2.0-mini">⚡ Seedance 2.0 Mini (Wizzx)</option>
+            </select>
+
+            <!-- Resolution Selector: 480p & 720p -->
+            <div class="flex items-center bg-[#111111] p-0.5 rounded-xl border border-zinc-800">
+              <button type="button" onclick="setResolution('480p')" class="res-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition cursor-pointer" data-val="480p">480p</button>
+              <button type="button" onclick="setResolution('720p')" class="res-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition cursor-pointer" data-val="720p">720p</button>
             </div>
 
-            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300">
-              🔒 720p
-            </span>
+            <!-- Duration Slider -->
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#111111] border border-zinc-800">
+              <span class="text-[11px] text-zinc-400">⏱️</span>
+              <input id="durSlider" type="range" min="4" max="12" value="5" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-16 accent-[#c6ff42] cursor-pointer" />
+              <span id="durValue" class="text-[11px] font-mono font-bold text-[#c6ff42] w-6 text-right">5s</span>
+            </div>
 
-            <select id="audioSelect" class="rounded-xl bg-zinc-950 border border-purple-500/25 px-2.5 py-1 text-[11px] text-zinc-200 focus:border-emerald-400 focus:outline-none">
+            <!-- Native Audio -->
+            <select id="audioSelect" class="rounded-xl bg-[#111111] border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 focus:border-[#c6ff42] focus:outline-none">
               <option value="true" selected>🔊 Audio ON</option>
               <option value="false">🔇 Silent</option>
             </select>
@@ -277,6 +291,7 @@
   <script>
     let currentMode = "image";
     let selectedCount = 1;
+    let selectedResolution = "720p";
     const modeState = {
       image: { prompt: "", referenceImages: [], activeJobs: [] },
       video: { prompt: "", referenceImages: [], activeJobs: [] }
@@ -292,7 +307,6 @@
 
     const CACHE_KEY = "sr1_studio_gallery_cache_v1";
 
-    // Instant 0ms startup hydration from browser localStorage cache
     function hydrateFromBrowserCache() {
       try {
         const raw = localStorage.getItem(CACHE_KEY);
@@ -309,7 +323,6 @@
 
     function persistToBrowserCache() {
       try {
-        // Store only lightweight HTTP-URL items (never huge dataUrls) so localStorage stays fast
         const lightweight = allItemsCache
           .filter((x) => x && x.url && !x.url.startsWith("data:"))
           .slice(0, 40);
@@ -424,6 +437,36 @@
       document.getElementById("pinGate").classList.remove("hidden");
     }
 
+    function onVideoModelChange() {
+      const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
+      const slider = document.getElementById("durSlider");
+      // Seedance 1.5 Pro supports 4-12s; Seedance 2.0 Mini supports 4-15s
+      if (slider) {
+        slider.max = vidModel === "seedance-1.5-pro" ? "12" : "15";
+        if (Number(slider.value) > Number(slider.max)) {
+          slider.value = slider.max;
+          document.getElementById("durValue").textContent = slider.value + "s";
+        }
+      }
+      if (currentMode === "video") {
+        document.getElementById("lockedModelBadge").textContent = `🔒 ${vidModel}`;
+        document.getElementById("gallerySub").textContent =
+          vidModel === "seedance-1.5-pro"
+            ? "Showing only generated 9:16 videos (WaveSpeed Seedance 1.5 Pro)"
+            : "Showing only generated 9:16 videos (Wizzx Seedance 2.0 Mini)";
+      }
+    }
+
+    function setResolution(res) {
+      selectedResolution = res;
+      document.querySelectorAll(".res-btn").forEach((btn) => {
+        const active = btn.dataset.val === res;
+        btn.className = active
+          ? "res-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition cursor-pointer"
+          : "res-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition cursor-pointer";
+      });
+    }
+
     function switchMode(mode) {
       syncCurrentPromptToState();
 
@@ -431,15 +474,16 @@
       const isVid = mode === "video";
 
       document.getElementById("tabImage").className = !isVid
-        ? "px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-emerald-500 text-white shadow-md transition flex items-center gap-1.5"
-        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-300 transition flex items-center gap-1.5";
+        ? "px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#c6ff42] text-[#181818] shadow-md transition flex items-center gap-1.5 cursor-pointer"
+        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer";
       document.getElementById("tabVideo").className = isVid
-        ? "px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-emerald-500 text-white shadow-md transition flex items-center gap-1.5"
-        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-300 transition flex items-center gap-1.5";
+        ? "px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#c6ff42] text-[#181818] shadow-md transition flex items-center gap-1.5 cursor-pointer"
+        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer";
 
       const imgModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
+      const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
       document.getElementById("lockedModelBadge").textContent = isVid
-        ? "🔒 seedance-2.0-mini"
+        ? `🔒 ${vidModel}`
         : `🔒 ${imgModel}`;
 
       document.getElementById("refLimitBadge").textContent = isVid ? "(Max 1)" : "(Up to 16)";
@@ -454,7 +498,9 @@
         ? "<span>🎬 Video Studio Gallery</span>"
         : "<span>🖼️ Image Studio Gallery</span>";
       document.getElementById("gallerySub").textContent = isVid
-        ? "Showing only generated 9:16 videos (Wizzx.ai)"
+        ? vidModel === "seedance-1.5-pro"
+          ? "Showing only generated 9:16 videos (WaveSpeed Seedance 1.5 Pro)"
+          : "Showing only generated 9:16 videos (Wizzx Seedance 2.0 Mini)"
         : "Showing only generated 9:16 images (OpenAI Direct)";
 
       updateStatusUI();
@@ -473,8 +519,8 @@
       document.querySelectorAll(".cnt-btn").forEach((btn) => {
         const active = Number(btn.dataset.val) === val;
         btn.className = active
-          ? "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/25 text-emerald-300 transition"
-          : "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-emerald-300 transition";
+          ? "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition"
+          : "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition";
       });
     }
 
@@ -711,24 +757,24 @@
           const imgSrc = item.thumbUrl || item.dataUrl;
           return `
             <div onclick="toggleSelectLibraryItem('${item.id}')"
-              class="relative rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-zinc-950 ${
+              class="relative rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-[#111111] ${
                 isSelected
-                  ? "border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.32)]"
-                  : "border-purple-500/25 hover:border-purple-400/60"
+                  ? "border-[#c6ff42] shadow-[0_0_20px_rgba(198,255,66,0.28)]"
+                  : "border-zinc-800 hover:border-[#c6ff42]/50"
               }">
               <div class="aspect-square bg-black relative">
                 <img src="${imgSrc}" loading="lazy" class="w-full h-full object-cover" />
                 ${
                   isSelected
-                    ? `<div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-emerald-500 text-black font-extrabold text-[10px] shadow">✓ ${serialLabel}</div>`
-                    : `<div class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-black/60 border border-white/25 text-transparent group-hover:border-emerald-400"></div>`
+                    ? `<div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#c6ff42] text-[#181818] font-extrabold text-[10px] shadow">✓ ${serialLabel}</div>`
+                    : `<div class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-black/60 border border-white/25 text-transparent group-hover:border-[#c6ff42]"></div>`
                 }
                 <button type="button" onclick="deleteLibraryItem(event, '${item.id}')"
                   class="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/80 hover:bg-rose-600 text-white text-[10px] flex items-center justify-center transition">
                   ✕
                 </button>
               </div>
-              <div class="p-2 bg-zinc-950/95">
+              <div class="p-2 bg-[#141414]">
                 <p class="text-[11px] font-semibold text-zinc-200 truncate" title="${item.name}">${item.name}</p>
               </div>
             </div>
@@ -757,8 +803,8 @@
       if (countPill) {
         countPill.textContent = `📌 ${activeRefs.length} / ${maxAllowed} Selected`;
         countPill.className = activeRefs.length > 0
-          ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300"
-          : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-zinc-900 border border-purple-500/25 text-zinc-400";
+          ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#c6ff42]/15 border border-[#c6ff42]/50 text-[#c6ff42]"
+          : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400";
       }
 
       if (activeRefs.length === 0) {
@@ -775,14 +821,14 @@
         .map(
           (item, idx) => `
         <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border ${
-          idx === 0 ? "border-emerald-400 ring-1 ring-emerald-400/50" : "border-purple-500/40"
+          idx === 0 ? "border-[#c6ff42] ring-1 ring-[#c6ff42]/50" : "border-zinc-700"
         } bg-black">
           <img src="${item.thumbUrl || item.dataUrl}" class="w-full h-full object-cover" title="${item.name || ""}" />
           <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-black/85 hover:bg-rose-600 text-white text-[8px] flex items-center justify-center">
             ✕
           </button>
           <span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/85 text-[8px] font-extrabold ${
-            idx === 0 ? "text-emerald-300" : "text-purple-200"
+            idx === 0 ? "text-[#c6ff42]" : "text-zinc-300"
           }">
             ${idx === 0 ? "#1" : "#" + (idx + 1)}
           </span>
@@ -791,7 +837,6 @@
         .join("");
     }
 
-    // Fetches reference images on-demand only when Reuse Prompt is clicked
     async function reuseItem(id) {
       const item = allItemsCache.find((x) => String(x.id) === String(id));
       if (!item) return;
@@ -806,9 +851,9 @@
       modeState[targetMode].prompt = item.prompt || "";
 
       promptBox.focus();
-      promptBox.parentElement.classList.add("ring-2", "ring-emerald-400");
+      promptBox.parentElement.classList.add("ring-2", "ring-[#c6ff42]");
       setTimeout(() => {
-        promptBox.parentElement.classList.remove("ring-2", "ring-emerald-400");
+        promptBox.parentElement.classList.remove("ring-2", "ring-[#c6ff42]");
       }, 900);
 
       if (item.hasRefs && activePin) {
@@ -865,6 +910,8 @@
       const batchCount = jobMode === "image" ? selectedCount : 1;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
       const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
+      const videoModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
+      const resolutionVal = selectedResolution || "720p";
 
       const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       modeState[jobMode].activeJobs.push({
@@ -873,7 +920,7 @@
         prompt,
         count: batchCount,
         previewRef: selectedRefs[0]?.thumbUrl || selectedRefs[0]?.dataUrl || "",
-        model: jobMode === "image" ? imageModel : "seedance-2.0-mini"
+        model: jobMode === "image" ? imageModel : videoModel
       });
       updateStatusUI();
       renderFilteredGallery();
@@ -885,10 +932,12 @@
           referenceImages: activeRefUrls,
           referenceIds: activeRefIds,
           duration: durationVal,
+          resolution: resolutionVal,
           audio: audioEnabled,
           count: batchCount,
           strictPrompt,
-          imageModel
+          imageModel,
+          videoModel
         };
 
         const res = await fetch("/.netlify/functions/studio", {
@@ -914,7 +963,19 @@
         const taskList = data.taskIds || (data.taskId ? [data.taskId] : []);
         if (taskList.length > 0) {
           await Promise.all(
-            taskList.map((tid) => pollTask(tid, jobMode, prompt, data.meta, durationVal, activeRefIds))
+            taskList.map((tid) =>
+              pollTask(
+                tid,
+                jobMode,
+                prompt,
+                data.meta,
+                durationVal,
+                resolutionVal,
+                videoModel,
+                data.provider || (videoModel === "seedance-1.5-pro" ? "wavespeed" : "wizzx"),
+                activeRefIds
+              )
+            )
           );
         }
       } catch (err) {
@@ -926,7 +987,7 @@
       }
     }
 
-    async function pollTask(taskId, jobMode, prompt, meta, durationVal, usedRefIds = []) {
+    async function pollTask(taskId, jobMode, prompt, meta, durationVal, resolutionVal, videoModel, provider, usedRefIds = []) {
       for (let i = 0; i < 90; i++) {
         await new Promise((r) => setTimeout(r, 3000));
         const res = await fetch("/.netlify/functions/studio", {
@@ -937,17 +998,18 @@
           },
           body: JSON.stringify({
             action: "poll",
+            provider,
             taskId,
             mode: jobMode,
             prompt,
             referenceIds: usedRefIds,
-            model: "seedance-2.0-mini",
-            meta: meta || `${durationVal}s • 720p • 9:16`
+            model: videoModel,
+            meta: meta || `${durationVal}s • ${resolutionVal} • 9:16`
           })
         });
         const data = await res.json();
         if (!res.ok || data.status === "failed") {
-          throw new Error(data.error || "Task failed on Wizzx AI.");
+          throw new Error(data.error || "Task failed on server.");
         }
         if (data.status === "completed") {
           mergeNewRecordsToCache(data.records);
@@ -978,7 +1040,6 @@
       renderFilteredGallery();
     }
 
-    // Fast parallel fetch of latest 20 images & 20 videos (lightweight JSON without Base64 bloat!)
     async function loadGallery(forceRefresh = false) {
       if (!activePin) return;
       if (allItemsCache.length === 0) {
@@ -1067,14 +1128,13 @@
         loadMoreWrap.classList.toggle("hidden", !modeHasMore[activeTabMode]);
       }
 
-      // Show sleek initial skeleton cards if loading for the very first time
       if (isLoadingInitial && filtered.length === 0 && activeJobs.length === 0) {
         grid.innerHTML = Array.from({ length: 5 })
           .map(
             () => `
-          <div class="bg-zinc-950/90 border border-purple-500/20 rounded-2xl overflow-hidden flex flex-col">
-            <div class="aspect-[9/16] bg-zinc-900/90 relative overflow-hidden">
-              <div class="absolute inset-0 bg-gradient-to-r from-transparent via-purple-500/10 to-transparent shimmer-bar"></div>
+          <div class="bg-[#161616] border border-zinc-800 rounded-2xl overflow-hidden flex flex-col">
+            <div class="aspect-[9/16] bg-[#1e1e1e] relative overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-r from-transparent via-[#c6ff42]/10 to-transparent shimmer-bar"></div>
             </div>
             <div class="p-3.5 space-y-2">
               <div class="h-3 w-4/5 rounded-full bg-zinc-800 animate-pulse"></div>
@@ -1091,27 +1151,27 @@
         const slots = activeTabMode === "image" ? Math.max(Number(job.count) || 1, 1) : 1;
         for (let s = 0; s < slots; s++) {
           skeletonCards.push(`
-            <div class="bg-zinc-950/95 border-2 border-emerald-400/50 rounded-2xl overflow-hidden flex flex-col shadow-[0_0_25px_rgba(16,185,129,0.16)] relative">
-              <div class="aspect-[9/16] bg-gradient-to-br from-purple-950/60 via-zinc-900 to-emerald-950/50 relative overflow-hidden flex flex-col items-center justify-center p-4 text-center">
+            <div class="bg-[#161616] border-2 border-[#c6ff42]/60 rounded-2xl overflow-hidden flex flex-col shadow-[0_0_25px_rgba(198,255,66,0.14)] relative">
+              <div class="aspect-[9/16] bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] relative overflow-hidden flex flex-col items-center justify-center p-4 text-center">
                 ${
                   job.previewRef
                     ? `<img src="${job.previewRef}" class="absolute inset-0 w-full h-full object-cover opacity-20 blur-md scale-105" />`
                     : ""
                 }
-                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-400/15 to-transparent shimmer-bar"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-[#c6ff42]/15 to-transparent shimmer-bar"></div>
                 <div class="relative z-10 flex flex-col items-center gap-3">
-                  <div class="w-12 h-12 rounded-2xl bg-black/70 border border-emerald-400/50 flex items-center justify-center shadow-lg">
-                    <div class="w-6 h-6 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+                  <div class="w-12 h-12 rounded-2xl bg-black/75 border border-[#c6ff42]/60 flex items-center justify-center shadow-lg">
+                    <div class="w-6 h-6 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
                   </div>
-                  <div class="px-3 py-1 rounded-full bg-black/75 border border-purple-500/40 text-[11px] font-bold text-emerald-300">
+                  <div class="px-3 py-1 rounded-full bg-black/80 border border-[#c6ff42]/40 text-[11px] font-bold text-[#c6ff42]">
                     ${activeTabMode === "video" ? "🎬 Rendering Video..." : "✨ Generating Image..."}
                   </div>
                   <p class="text-[10px] text-zinc-300/80 max-w-[180px] line-clamp-2">${job.prompt || ""}</p>
                 </div>
               </div>
-              <div class="p-3.5 space-y-2 bg-zinc-950">
+              <div class="p-3.5 space-y-2 bg-[#141414]">
                 <div class="h-3 w-4/5 rounded-full bg-zinc-800 animate-pulse"></div>
-                <div class="h-3 w-2/5 rounded-full bg-purple-950/80 animate-pulse"></div>
+                <div class="h-3 w-2/5 rounded-full bg-[#24291a] animate-pulse"></div>
               </div>
             </div>
           `);
@@ -1125,15 +1185,15 @@
 
       const itemCards = filtered.map(
         (item) => `
-        <div class="bg-zinc-950/90 border border-purple-500/25 hover:border-emerald-500/50 rounded-2xl overflow-hidden flex flex-col shadow-lg transition group">
-          <div class="aspect-[9/16] bg-zinc-900 relative overflow-hidden">
+        <div class="bg-[#161616] border border-zinc-800 hover:border-[#c6ff42]/60 rounded-2xl overflow-hidden flex flex-col shadow-lg transition group">
+          <div class="aspect-[9/16] bg-[#111111] relative overflow-hidden">
             ${
               item.type === "video"
                 ? `<video src="${item.url}" controls loop preload="metadata" playsinline class="w-full h-full object-cover"></video>`
                 : `
-                  <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-purple-950/50 via-zinc-900 to-emerald-950/40 flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-300">
-                    <div class="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
-                    <span class="text-[10px] font-semibold text-emerald-300">Loading Image...</span>
+                  <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-300">
+                    <div class="w-8 h-8 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
+                    <span class="text-[10px] font-semibold text-[#c6ff42]">Loading Image...</span>
                   </div>
                   <img src="${item.url}" loading="lazy"
                     onload="const el=document.getElementById('loader_${item.id}'); if(el){ el.style.opacity='0'; setTimeout(()=>el.remove(), 300); } this.classList.remove('opacity-0');"
@@ -1141,27 +1201,27 @@
                     class="w-full h-full object-cover opacity-0 transition-opacity duration-500" />
                 `
             }
-            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-black/75 border border-purple-500/30 text-emerald-300 backdrop-blur">
+            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/80 border border-[#c6ff42]/35 text-[#c6ff42] backdrop-blur">
               ${item.type === "video" ? "🎬 Video" : "🖼️ Image"}
             </span>
           </div>
           <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
             <p class="text-xs text-zinc-200 line-clamp-2" title="${item.prompt}">${item.prompt}</p>
-            <div class="space-y-2 pt-2 border-t border-purple-500/15">
+            <div class="space-y-2 pt-2 border-t border-zinc-800">
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-mono text-purple-300/80">${item.meta || "9:16"}</span>
+                <span class="text-[10px] font-mono text-zinc-400">${item.meta || "9:16"}</span>
                 <button type="button" onclick="reuseItem('${item.id}')"
-                  class="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-purple-950/80 hover:bg-purple-800/80 border border-purple-500/35 text-emerald-300 transition cursor-pointer"
+                  class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#222719] hover:bg-[#2d3521] border border-[#c6ff42]/40 text-[#c6ff42] transition cursor-pointer"
                   title="Load this prompt & reference image back into the prompt box">
                   ↺ Reuse Prompt
                 </button>
               </div>
               <div class="flex items-center justify-between gap-1.5">
                 <a href="${item.url}" download="sr1_${item.id}.${item.type === 'video' ? 'mp4' : 'png'}" target="_blank"
-                  class="flex-1 text-center text-[11px] font-medium px-3 py-1 rounded-xl bg-gradient-to-r from-purple-600/80 to-emerald-600/80 hover:from-purple-500 hover:to-emerald-500 text-white transition">
+                  class="flex-1 text-center text-[11px] font-extrabold px-3 py-1 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition">
                   Download
                 </a>
-                <button onclick="deleteItem('${item.id}')" class="text-[11px] px-2.5 py-1 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white transition">
+                <button onclick="deleteItem('${item.id}')" class="text-[11px] px-2.5 py-1 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white transition cursor-pointer">
                   ✕
                 </button>
               </div>

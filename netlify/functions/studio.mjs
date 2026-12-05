@@ -27,7 +27,7 @@ export default async (req) => {
   const refStore = getStore("sr1-media-studio-refs");
   const publicTempStore = getStore("sr1-media-studio-public-refs");
 
-  // 1. Fast Binary Media Endpoint (Serves generated images & saved character thumbnails via browser-cached HTTP)
+  // 1. Fast Binary Media Endpoint
   if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
     try {
       let mediaId = url.searchParams.get("media_id");
@@ -37,7 +37,6 @@ export default async (req) => {
       }
       if (!mediaId) return new Response("Missing media ID", { status: 400 });
 
-      // Check new lightweight binary store first
       const binRecord = await binaryStore.get(mediaId, { type: "json" });
       if (binRecord && binRecord.dataUrl) {
         const { mimeType, buffer } = parseDataUrl(binRecord.dataUrl);
@@ -50,7 +49,6 @@ export default async (req) => {
         });
       }
 
-      // Fallback for legacy gallery records stored directly in main vault
       const legacyRecord = await store.get(mediaId, { type: "json" });
       if (legacyRecord && legacyRecord.url && legacyRecord.url.startsWith("data:")) {
         const { mimeType, buffer } = parseDataUrl(legacyRecord.url);
@@ -63,7 +61,6 @@ export default async (req) => {
         });
       }
 
-      // Fallback for saved character reference image
       const refRecord = await refStore.get(mediaId, { type: "json" });
       if (refRecord && refRecord.dataUrl) {
         const { mimeType, buffer } = parseDataUrl(refRecord.dataUrl);
@@ -82,7 +79,7 @@ export default async (req) => {
     }
   }
 
-  // 2. Public HTTPS Image Bridge for Wizzx.ai Video API
+  // 2. Public HTTPS Image Bridge for Video APIs (Wizzx.ai & WaveSpeed.ai)
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -124,11 +121,10 @@ export default async (req) => {
     return Response.json({ verified: true });
   }
 
-  // GET: Ultra-fast lightweight metadata list (strips heavy Base64 strings from JSON response!)
+  // GET: Lightweight metadata list
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
 
-    // Fetch a single item's full details + reference images only when Reuse Prompt is clicked
     if (type === "item_refs") {
       const itemId = url.searchParams.get("id");
       if (!itemId) return Response.json({ referenceImages: [] });
@@ -174,7 +170,6 @@ export default async (req) => {
       }
     }
 
-    // Fetch single ref full dataUrl on-demand when selected
     if (type === "ref_data") {
       const refId = url.searchParams.get("id");
       if (!refId) return Response.json({ error: "Missing id" }, { status: 400 });
@@ -185,7 +180,7 @@ export default async (req) => {
     try {
       const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 20, 5), 100);
       const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
-      const filterMode = url.searchParams.get("mode"); // optional "image" or "video"
+      const filterMode = url.searchParams.get("mode");
 
       const { blobs } = await store.list();
       const rawItems = await Promise.all(
@@ -193,7 +188,6 @@ export default async (req) => {
           const item = await store.get(b.key, { type: "json" });
           if (!item) return null;
 
-          // Migrate heavy inline Base64 URL to fast binary URL automatically on read!
           let cleanUrl = item.url || "";
           if (cleanUrl.startsWith("data:")) {
             cleanUrl = `/.netlify/functions/studio/media/${item.id}.png`;
@@ -236,7 +230,7 @@ export default async (req) => {
     }
   }
 
-  // DELETE: Delete generated media (metadata + binary) OR saved reference asset
+  // DELETE: Delete generated media OR saved reference asset
   if (req.method === "DELETE") {
     const { id, target } = await req.json();
     if (id) {
@@ -275,69 +269,122 @@ export default async (req) => {
         });
       }
 
-      // 1. Poll Wizzx Task Status (Video Studio)
+      // 1. Poll Video Task Status (Supports both WaveSpeed.ai for Seedance 1.5 Pro & Wizzx.ai for Seedance 2.0 Mini)
       if (body.action === "poll") {
-        let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
-        rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
-        const wizzxKey = process.env.WIZZX_API_KEY;
+        const provider = body.provider || (body.model === "seedance-1.5-pro" ? "wavespeed" : "wizzx");
 
-        if (!wizzxKey) {
-          return Response.json(
-            { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
-            { status: 400 }
-          );
-        }
-
-        const pollRes = await fetch(`${rawBase}/api/v1/task/status`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${wizzxKey}`
-          },
-          body: JSON.stringify({ task_id: body.taskId })
-        });
-        const pollData = await pollRes.json();
-        const taskInfo = pollData.data || pollData;
-        const status = (taskInfo.status || "").toUpperCase();
-
-        if (status === "FAILED" || status === "ERROR") {
-          return Response.json(
-            { status: "failed", error: taskInfo.error || pollData.message || "Generation failed on server." },
-            { status: 400 }
-          );
-        }
-
-        const resultUrls = Array.isArray(taskInfo.result_urls) ? taskInfo.result_urls : [];
-        const singleUrl = taskInfo.url || taskInfo.video_url || taskInfo.output?.url;
-        const finalUrls = resultUrls.length > 0 ? resultUrls : singleUrl ? [singleUrl] : [];
-
-        if (status === "SUCCEEDED" || finalUrls.length > 0) {
-          const savedRecords = [];
-          const usedRefIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
-          for (const mediaUrl of finalUrls) {
-            const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-            const record = {
-              id,
-              type: body.mode,
-              url: mediaUrl,
-              prompt: body.prompt,
-              model: body.model,
-              meta: body.meta,
-              referenceIds: usedRefIds,
-              createdAt: Date.now()
-            };
-            await store.setJSON(id, record);
-            savedRecords.push(record);
+        if (provider === "wavespeed") {
+          const wsKey = process.env.WAVESPEED_API_KEY;
+          if (!wsKey) {
+            return Response.json(
+              { error: "Netlify-তে WAVESPEED_API_KEY সেট করা নেই। Environment Variables-এ WAVESPEED_API_KEY যোগ করুন।" },
+              { status: 400 }
+            );
           }
-          return Response.json({ status: "completed", records: savedRecords });
-        }
 
-        return Response.json({ status: status || "PROCESSING", raw: pollData });
+          const pollRes = await fetch(`https://api.wavespeed.ai/api/v3/predictions/${encodeURIComponent(body.taskId)}/result`, {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${wsKey}`
+            }
+          });
+          const pollData = await pollRes.json();
+          const taskInfo = pollData.data || pollData;
+          const status = (taskInfo.status || "").toLowerCase();
+
+          if (status === "failed" || status === "error") {
+            return Response.json(
+              { status: "failed", error: taskInfo.error || pollData.message || "WaveSpeed generation failed." },
+              { status: 400 }
+            );
+          }
+
+          const outputs = Array.isArray(taskInfo.outputs) ? taskInfo.outputs : [];
+          if (status === "completed" || outputs.length > 0) {
+            const savedRecords = [];
+            const usedRefIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
+            for (const mediaUrl of outputs) {
+              const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+              const record = {
+                id,
+                type: "video",
+                url: mediaUrl,
+                prompt: body.prompt,
+                model: body.model || "seedance-1.5-pro",
+                meta: body.meta,
+                referenceIds: usedRefIds,
+                createdAt: Date.now()
+              };
+              await store.setJSON(id, record);
+              savedRecords.push(record);
+            }
+            return Response.json({ status: "completed", records: savedRecords });
+          }
+
+          return Response.json({ status: status || "processing", raw: pollData });
+        } else {
+          // Wizzx.ai polling (seedance-2.0-mini)
+          let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+          rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
+          const wizzxKey = process.env.WIZZX_API_KEY;
+
+          if (!wizzxKey) {
+            return Response.json(
+              { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
+              { status: 400 }
+            );
+          }
+
+          const pollRes = await fetch(`${rawBase}/api/v1/task/status`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${wizzxKey}`
+            },
+            body: JSON.stringify({ task_id: body.taskId })
+          });
+          const pollData = await pollRes.json();
+          const taskInfo = pollData.data || pollData;
+          const status = (taskInfo.status || "").toUpperCase();
+
+          if (status === "FAILED" || status === "ERROR") {
+            return Response.json(
+              { status: "failed", error: taskInfo.error || pollData.message || "Generation failed on server." },
+              { status: 400 }
+            );
+          }
+
+          const resultUrls = Array.isArray(taskInfo.result_urls) ? taskInfo.result_urls : [];
+          const singleUrl = taskInfo.url || taskInfo.video_url || taskInfo.output?.url;
+          const finalUrls = resultUrls.length > 0 ? resultUrls : singleUrl ? [singleUrl] : [];
+
+          if (status === "SUCCEEDED" || finalUrls.length > 0) {
+            const savedRecords = [];
+            const usedRefIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
+            for (const mediaUrl of finalUrls) {
+              const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+              const record = {
+                id,
+                type: body.mode,
+                url: mediaUrl,
+                prompt: body.prompt,
+                model: body.model,
+                meta: body.meta,
+                referenceIds: usedRefIds,
+                createdAt: Date.now()
+              };
+              await store.setJSON(id, record);
+              savedRecords.push(record);
+            }
+            return Response.json({ status: "completed", records: savedRecords });
+          }
+
+          return Response.json({ status: status || "PROCESSING", raw: pollData });
+        }
       }
 
       // 2. Submit New Job
       const isVideo = body.mode === "video";
-      // Accept either full dataUrls or refIds (resolving refIds from cloud store so browser uploads minimal payload!)
       const rawRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
       const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
 
@@ -356,22 +403,12 @@ export default async (req) => {
       }
 
       if (isVideo) {
-        // VIDEO STUDIO -> Wizzx.ai (seedance-2.0-mini)
-        let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
-        rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
-        const wizzxKey = process.env.WIZZX_API_KEY;
-
-        if (!wizzxKey) {
-          return Response.json(
-            { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
-            { status: 400 }
-          );
-        }
-
+        const videoModel = body.videoModel === "seedance-2.0-mini" ? "seedance-2.0-mini" : "seedance-1.5-pro";
+        const resolution = body.resolution === "480p" ? "480p" : "720p";
         const singleRefList = await resolveAllRefDataUrls(1);
-        const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
         const hasRef = singleRefList.length > 0;
 
+        // Convert Base64 image into public HTTPS URL if a reference frame is selected
         let publicImageUrls = [];
         if (hasRef) {
           const rawImg = singleRefList[0];
@@ -386,44 +423,111 @@ export default async (req) => {
           }
         }
 
-        const payload = {
-          prompt: body.prompt,
-          type: hasRef ? "image-to-video" : "text-to-video",
-          duration,
-          resolution: "720p",
-          aspect_ratio: "9:16",
-          generate_audio: body.audio !== false,
-          ...(hasRef ? { image_urls: publicImageUrls } : {})
-        };
+        if (videoModel === "seedance-1.5-pro") {
+          // VIDEO STUDIO -> WaveSpeed.ai (bytedance/seedance-v1.5-pro)
+          const wsKey = process.env.WAVESPEED_API_KEY;
+          if (!wsKey) {
+            return Response.json(
+              { error: "Netlify-তে WAVESPEED_API_KEY সেট করা নেই। Environment Variables-এ WAVESPEED_API_KEY যোগ করুন।" },
+              { status: 400 }
+            );
+          }
 
-        const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${wizzxKey}`
-          },
-          body: JSON.stringify(payload)
-        });
-        const data = await apiRes.json();
+          const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 12);
+          const endpoint = hasRef
+            ? "https://api.wavespeed.ai/api/v3/bytedance/seedance-v1.5-pro/image-to-video"
+            : "https://api.wavespeed.ai/api/v3/bytedance/seedance-v1.5-pro/text-to-video";
 
-        if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
-          return Response.json(
-            { error: data.message || data.error?.message || "Video submission failed", raw: data },
-            { status: apiRes.ok ? 400 : apiRes.status }
-          );
-        }
+          const wsPayload = {
+            prompt: body.prompt,
+            duration,
+            resolution,
+            aspect_ratio: "9:16",
+            generate_audio: body.audio !== false,
+            ...(hasRef ? { image: publicImageUrls[0] } : {})
+          };
 
-        const taskId = data.data?.task_id || data.task_id;
-        if (taskId) {
-          return Response.json({
-            status: "processing",
-            taskId,
-            meta: `${duration}s • 720p • 9:16`
+          const wsRes = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${wsKey}`
+            },
+            body: JSON.stringify(wsPayload)
           });
+          const wsData = await wsRes.json();
+
+          if (!wsRes.ok || (wsData.code !== undefined && wsData.code !== 200 && wsData.code !== 0)) {
+            return Response.json(
+              { error: wsData.message || wsData.error || "WaveSpeed Seedance 1.5 Pro submission failed", raw: wsData },
+              { status: wsRes.ok ? 400 : wsRes.status }
+            );
+          }
+
+          const taskId = wsData.data?.id || wsData.id;
+          if (taskId) {
+            return Response.json({
+              status: "processing",
+              provider: "wavespeed",
+              taskId,
+              meta: `1.5 Pro • ${duration}s • ${resolution} • 9:16`
+            });
+          }
+          return Response.json({ error: "WaveSpeed Task ID পাওয়া যায়নি", raw: wsData }, { status: 500 });
+        } else {
+          // VIDEO STUDIO -> Wizzx.ai (seedance-2.0-mini)
+          let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+          rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
+          const wizzxKey = process.env.WIZZX_API_KEY;
+
+          if (!wizzxKey) {
+            return Response.json(
+              { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
+              { status: 400 }
+            );
+          }
+
+          const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
+          const payload = {
+            prompt: body.prompt,
+            type: hasRef ? "image-to-video" : "text-to-video",
+            duration,
+            resolution,
+            aspect_ratio: "9:16",
+            generate_audio: body.audio !== false,
+            ...(hasRef ? { image_urls: publicImageUrls } : {})
+          };
+
+          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${wizzxKey}`
+            },
+            body: JSON.stringify(payload)
+          });
+          const data = await apiRes.json();
+
+          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+            return Response.json(
+              { error: data.message || data.error?.message || "Video submission failed", raw: data },
+              { status: apiRes.ok ? 400 : apiRes.status }
+            );
+          }
+
+          const taskId = data.data?.task_id || data.task_id;
+          if (taskId) {
+            return Response.json({
+              status: "processing",
+              provider: "wizzx",
+              taskId,
+              meta: `2.0 Mini • ${duration}s • ${resolution} • 9:16`
+            });
+          }
+          return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         }
-        return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (Stores binary separately for instant gallery loading!)
+        // IMAGE STUDIO -> Official OpenAI API
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -519,7 +623,6 @@ export default async (req) => {
             ? `/.netlify/functions/studio/media/${id}.png`
             : rawDataUrl;
 
-          // Store heavy image bytes in separate binary store so gallery metadata stays tiny (~200 bytes!)
           if (rawDataUrl.startsWith("data:")) {
             await binaryStore.setJSON(id, { dataUrl: rawDataUrl });
           }
@@ -536,7 +639,6 @@ export default async (req) => {
           };
           await store.setJSON(id, record);
 
-          // Return rawDataUrl once in immediate response so browser shows it in 0ms without even 1 extra fetch
           savedRecords.push({
             ...record,
             url: rawDataUrl
