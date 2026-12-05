@@ -20,46 +20,6 @@ function dataUrlToBlob(dataUrl) {
   };
 }
 
-// Auto-discover available OpenAI image models on the user's API key (2026 active models + fallbacks)
-async function resolveAvailableOpenAIImageModel(openaiKey, preferredModel) {
-  try {
-    const res = await fetch("https://api.openai.com/v1/models", {
-      headers: { Authorization: `Bearer ${openaiKey}` }
-    });
-    if (!res.ok) return { model: preferredModel, availableImageModels: [] };
-    const data = await res.json();
-    const ids = (data.data || []).map((m) => m.id);
-    const imageModels = ids.filter((id) =>
-      id.includes("gpt-image") || id.includes("dall-e") || id.includes("image")
-    );
-
-    if (ids.includes(preferredModel)) {
-      return { model: preferredModel, availableImageModels: imageModels };
-    }
-
-    // Current December 2026 OpenAI Image API canonical model IDs in priority order
-    const priorityList = [
-      "gpt-image-2.6-sunburst",
-      "gpt-image-2.5-sunburst",
-      "gpt-image-2.5-flare",
-      "gpt-image-2",
-      "gpt-image-1.5",
-      "gpt-image-1",
-      "gpt-image-1-mini",
-      "dall-e-3",
-      "dall-e-2"
-    ];
-    for (const candidate of priorityList) {
-      if (ids.includes(candidate)) {
-        return { model: candidate, availableImageModels: imageModels };
-      }
-    }
-    return { model: preferredModel, availableImageModels: imageModels };
-  } catch {
-    return { model: preferredModel, availableImageModels: [] };
-  }
-}
-
 export default async (req) => {
   const url = new URL(req.url);
   const store = getStore("sr1-media-studio-vault");
@@ -304,7 +264,7 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (December 2026 canonical models: gpt-image-2.6-sunburst, gpt-image-2.5-sunburst, gpt-image-2.5-flare)
+        // IMAGE STUDIO -> Official OpenAI API (gpt-image-2.6-sunburst, gpt-image-2.6-flare, gpt-image-2.5-sunburst)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -317,17 +277,14 @@ export default async (req) => {
         const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
         const validModels = [
           "gpt-image-2.6-sunburst",
+          "gpt-image-2.6-flare",
           "gpt-image-2.5-sunburst",
-          "gpt-image-2.5-flare"
+          "gpt-image-2.5-flare",
+          "gpt-image-2"
         ];
-        const preferred = validModels.includes(body.imageModel)
+        const resolvedModel = validModels.includes(body.imageModel)
           ? body.imageModel
           : "gpt-image-2.6-sunburst";
-
-        const { model: resolvedModel, availableImageModels } = await resolveAvailableOpenAIImageModel(
-          openaiKey,
-          preferred
-        );
 
         let finalPrompt = body.prompt;
         if (body.strictPrompt !== false) {
@@ -335,14 +292,14 @@ export default async (req) => {
         }
 
         let openaiData;
-        if (imageRefs.length > 0 && !resolvedModel.startsWith("dall-e")) {
+        if (imageRefs.length > 0) {
+          // NOTE: gpt-image-2.6 / 2.5 models do NOT accept the legacy 'input_fidelity' parameter
           const formData = new FormData();
           formData.append("model", resolvedModel);
           formData.append("prompt", finalPrompt);
           formData.append("n", String(batchCount));
           formData.append("size", "1024x1536");
           formData.append("quality", "high");
-          formData.append("input_fidelity", "high");
 
           imageRefs.forEach((dataUrl, idx) => {
             const { blob, filename } = dataUrlToBlob(dataUrl);
@@ -359,47 +316,31 @@ export default async (req) => {
           openaiData = await oaiRes.json();
 
           if (!oaiRes.ok) {
-            const availHint = availableImageModels.length
-              ? ` | Available on your key: ${availableImageModels.join(", ")}`
-              : " | Verify your OpenAI Organization at platform.openai.com/settings/organization/general to unlock GPT Image models";
             return Response.json(
-              { error: (openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`) + availHint, raw: openaiData },
+              { error: openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`, raw: openaiData },
               { status: oaiRes.status }
             );
           }
         } else {
-          const genPayload = resolvedModel.startsWith("dall-e")
-            ? {
-                model: "dall-e-3",
-                prompt: finalPrompt,
-                n: 1,
-                size: "1024x1792",
-                quality: "hd"
-              }
-            : {
-                model: resolvedModel,
-                prompt: finalPrompt,
-                n: batchCount,
-                size: "1024x1536",
-                quality: "high"
-              };
-
           const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${openaiKey}`
             },
-            body: JSON.stringify(genPayload)
+            body: JSON.stringify({
+              model: resolvedModel,
+              prompt: finalPrompt,
+              n: batchCount,
+              size: "1024x1536",
+              quality: "high"
+            })
           });
           openaiData = await oaiRes.json();
 
           if (!oaiRes.ok) {
-            const availHint = availableImageModels.length
-              ? ` | Available on your key: ${availableImageModels.join(", ")}`
-              : " | Verify your OpenAI Organization at platform.openai.com/settings/organization/general to unlock GPT Image models";
             return Response.json(
-              { error: (openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`) + availHint, raw: openaiData },
+              { error: openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`, raw: openaiData },
               { status: oaiRes.status }
             );
           }
