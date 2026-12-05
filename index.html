@@ -15,6 +15,13 @@
     ::-webkit-scrollbar-track { background: #070709; }
     ::-webkit-scrollbar-thumb { background: #2e1065; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .shimmer-bar {
+      animation: shimmerSweep 1.6s infinite linear;
+    }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden selection:bg-emerald-500 selection:text-black">
@@ -214,7 +221,7 @@
             </button>
           </div>
 
-          <!-- Image Controls (Official December 2026 Canonical OpenAI Image Models) -->
+          <!-- Image Controls -->
           <div id="imageControls" class="flex items-center gap-2 flex-wrap">
             <select id="imageModelSelect" onchange="updateImageModelBadge()" class="rounded-xl bg-zinc-950 border border-purple-500/35 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 focus:border-emerald-400 focus:outline-none">
               <option value="gpt-image-2.6-sunburst" selected>✨ gpt-image-2.6-sunburst</option>
@@ -773,22 +780,39 @@
       }, 900);
     }
 
+    function mergeNewRecordsToCache(records) {
+      if (!Array.isArray(records) || records.length === 0) return;
+      const existingIds = new Set(allItemsCache.map((x) => String(x.id)));
+      const fresh = records.filter((r) => r && !existingIds.has(String(r.id)));
+      if (fresh.length > 0) {
+        allItemsCache = [...fresh, ...allItemsCache];
+      }
+    }
+
     async function generateMedia() {
       syncCurrentPromptToState();
       const jobMode = currentMode;
       const prompt = (modeState[jobMode].prompt || "").trim();
       if (!prompt) return alert("Please enter a prompt first!");
 
-      const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      modeState[jobMode].activeJobs.push({ id: jobId, startedAt: Date.now() });
-      updateStatusUI();
-
       const durationVal = Number(document.getElementById("durSlider").value) || 5;
       const strictPrompt = document.getElementById("strictPromptCheck")?.checked !== false;
       const activeRefUrls = modeState[jobMode].referenceImages.map((r) => r.dataUrl);
-      const batchCount = selectedCount;
+      const batchCount = jobMode === "image" ? selectedCount : 1;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
       const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
+
+      const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      modeState[jobMode].activeJobs.push({
+        id: jobId,
+        startedAt: Date.now(),
+        prompt,
+        count: batchCount,
+        previewRef: activeRefUrls[0] || "",
+        model: jobMode === "image" ? imageModel : "seedance-2.0-mini"
+      });
+      updateStatusUI();
+      renderFilteredGallery();
 
       try {
         const payload = {
@@ -815,7 +839,10 @@
         if (!res.ok) throw new Error(data.error || "Submission failed");
 
         if (data.status === "completed") {
-          await loadGallery();
+          mergeNewRecordsToCache(data.records);
+          modeState[jobMode].activeJobs = modeState[jobMode].activeJobs.filter((j) => j.id !== jobId);
+          updateStatusUI();
+          renderFilteredGallery();
           return;
         }
 
@@ -830,6 +857,7 @@
       } finally {
         modeState[jobMode].activeJobs = modeState[jobMode].activeJobs.filter((j) => j.id !== jobId);
         updateStatusUI();
+        renderFilteredGallery();
       }
     }
 
@@ -857,7 +885,8 @@
           throw new Error(data.error || "Task failed on Wizzx AI.");
         }
         if (data.status === "completed") {
-          await loadGallery();
+          mergeNewRecordsToCache(data.records);
+          renderFilteredGallery();
           return;
         }
       }
@@ -874,7 +903,8 @@
         },
         body: JSON.stringify({ id })
       });
-      loadGallery();
+      allItemsCache = allItemsCache.filter((x) => String(x.id) !== String(id));
+      renderFilteredGallery();
     }
 
     async function loadGallery() {
@@ -884,7 +914,12 @@
           headers: { "x-studio-pin": activePin }
         });
         const data = await res.json();
-        allItemsCache = data.items || [];
+        const serverItems = data.items || [];
+        const serverIds = new Set(serverItems.map((x) => String(x.id)));
+        const recentLocal = allItemsCache.filter(
+          (x) => !serverIds.has(String(x.id)) && Date.now() - (x.createdAt || 0) < 30000
+        );
+        allItemsCache = [...recentLocal, ...serverItems];
         renderFilteredGallery();
       } catch (e) {
         console.error(e);
@@ -899,25 +934,66 @@
         return itemType === activeTabMode;
       });
 
+      const activeJobs = modeState[activeTabMode].activeJobs || [];
       const label = activeTabMode === "video" ? "videos" : "images";
       document.getElementById("itemCount").textContent = `${filtered.length} ${label}`;
 
-      if (filtered.length === 0) {
+      const skeletonCards = [];
+      for (const job of activeJobs) {
+        const slots = activeTabMode === "image" ? Math.max(Number(job.count) || 1, 1) : 1;
+        for (let s = 0; s < slots; s++) {
+          skeletonCards.push(`
+            <div class="bg-zinc-950/95 border-2 border-emerald-400/50 rounded-2xl overflow-hidden flex flex-col shadow-[0_0_25px_rgba(16,185,129,0.16)] relative">
+              <div class="aspect-[9/16] bg-gradient-to-br from-purple-950/60 via-zinc-900 to-emerald-950/50 relative overflow-hidden flex flex-col items-center justify-center p-4 text-center">
+                ${
+                  job.previewRef
+                    ? `<img src="${job.previewRef}" class="absolute inset-0 w-full h-full object-cover opacity-20 blur-md scale-105" />`
+                    : ""
+                }
+                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-400/15 to-transparent shimmer-bar"></div>
+                <div class="relative z-10 flex flex-col items-center gap-3">
+                  <div class="w-12 h-12 rounded-2xl bg-black/70 border border-emerald-400/50 flex items-center justify-center shadow-lg">
+                    <div class="w-6 h-6 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+                  </div>
+                  <div class="px-3 py-1 rounded-full bg-black/75 border border-purple-500/40 text-[11px] font-bold text-emerald-300">
+                    ${activeTabMode === "video" ? "🎬 Rendering Video..." : "✨ Generating Image..."}
+                  </div>
+                  <p class="text-[10px] text-zinc-300/80 max-w-[180px] line-clamp-2">${job.prompt || ""}</p>
+                </div>
+              </div>
+              <div class="p-3.5 space-y-2 bg-zinc-950">
+                <div class="h-3 w-4/5 rounded-full bg-zinc-800 animate-pulse"></div>
+                <div class="h-3 w-2/5 rounded-full bg-purple-950/80 animate-pulse"></div>
+              </div>
+            </div>
+          `);
+        }
+      }
+
+      if (filtered.length === 0 && skeletonCards.length === 0) {
         grid.innerHTML = `<div class="col-span-full text-center py-24 text-zinc-500 text-xs">No ${label} generated yet. Use the bottom prompt box to create!</div>`;
         return;
       }
 
-      grid.innerHTML = filtered
-        .map(
-          (item) => `
+      const itemCards = filtered.map(
+        (item) => `
         <div class="bg-zinc-950/90 border border-purple-500/25 hover:border-emerald-500/50 rounded-2xl overflow-hidden flex flex-col shadow-lg transition group">
-          <div class="aspect-[9/16] bg-black relative overflow-hidden">
+          <div class="aspect-[9/16] bg-zinc-900 relative overflow-hidden">
             ${
               item.type === "video"
                 ? `<video src="${item.url}" controls loop playsinline class="w-full h-full object-cover"></video>`
-                : `<img src="${item.url}" loading="lazy" class="w-full h-full object-cover" />`
+                : `
+                  <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-purple-950/50 via-zinc-900 to-emerald-950/40 flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-300">
+                    <div class="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+                    <span class="text-[10px] font-semibold text-emerald-300">Loading Image...</span>
+                  </div>
+                  <img src="${item.url}"
+                    onload="const el=document.getElementById('loader_${item.id}'); if(el){ el.style.opacity='0'; setTimeout(()=>el.remove(), 300); } this.classList.remove('opacity-0');"
+                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class=\'text-[10px] text-rose-400\'>Preview unavailable</span>';"
+                    class="w-full h-full object-cover opacity-0 transition-opacity duration-500" />
+                `
             }
-            <span class="absolute top-2.5 left-2.5 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-black/75 border border-purple-500/30 text-emerald-300 backdrop-blur">
+            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-black/75 border border-purple-500/30 text-emerald-300 backdrop-blur">
               ${item.type === "video" ? "🎬 Video" : "🖼️ Image"}
             </span>
           </div>
@@ -944,8 +1020,9 @@
             </div>
           </div>
         </div>`
-        )
-        .join("");
+      );
+
+      grid.innerHTML = [...skeletonCards, ...itemCards].join("");
     }
 
     if (activePin) verifyPin(activePin);

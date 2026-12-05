@@ -293,7 +293,6 @@ export default async (req) => {
 
         let openaiData;
         if (imageRefs.length > 0) {
-          // NOTE: gpt-image-2.6 / 2.5 models do NOT accept the legacy 'input_fidelity' parameter
           const formData = new FormData();
           formData.append("model", resolvedModel);
           formData.append("prompt", finalPrompt);
