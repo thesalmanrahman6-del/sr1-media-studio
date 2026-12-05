@@ -41,7 +41,8 @@ export default async (req) => {
   if (req.method === "POST") {
     try {
       const body = await req.json();
-      const baseUrl = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai/v1").replace(/\/$/, "");
+      let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+      rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
       const apiKey = process.env.WIZZX_API_KEY;
 
       if (!apiKey) {
@@ -51,123 +52,142 @@ export default async (req) => {
         );
       }
 
+      // 1. Poll Wizzx Task Status: POST https://api.wizzx.ai/api/v1/task/status
       if (body.action === "poll") {
-        const pollRes = await fetch(`${baseUrl}/tasks/${body.taskId}`, {
-          headers: { Authorization: `Bearer ${apiKey}` }
+        const pollRes = await fetch(`${rawBase}/api/v1/task/status`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({ task_id: body.taskId })
         });
         const pollData = await pollRes.json();
-        const mediaUrl =
-          pollData.url ||
-          pollData.video_url ||
-          pollData.data?.[0]?.url ||
-          pollData.output?.url;
+        const taskInfo = pollData.data || pollData;
+        const status = (taskInfo.status || "").toUpperCase();
 
-        if (mediaUrl) {
-          const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          const record = {
-            id,
-            type: body.mode,
-            url: mediaUrl,
-            prompt: body.prompt,
-            model: body.model,
-            meta: body.meta,
-            createdAt: Date.now()
-          };
-          await store.setJSON(id, record);
-          return Response.json({ status: "completed", record });
+        if (status === "FAILED" || status === "ERROR") {
+          return Response.json(
+            { status: "failed", error: taskInfo.error || pollData.message || "Generation failed on server." },
+            { status: 400 }
+          );
         }
-        return Response.json({ status: pollData.status || "processing", raw: pollData });
+
+        const resultUrls = Array.isArray(taskInfo.result_urls) ? taskInfo.result_urls : [];
+        const singleUrl = taskInfo.url || taskInfo.video_url || taskInfo.output?.url;
+        const finalUrls = resultUrls.length > 0 ? resultUrls : singleUrl ? [singleUrl] : [];
+
+        if (status === "SUCCEEDED" || finalUrls.length > 0) {
+          const savedRecords = [];
+          for (const mediaUrl of finalUrls) {
+            const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const record = {
+              id,
+              type: body.mode,
+              url: mediaUrl,
+              prompt: body.prompt,
+              model: body.model,
+              meta: body.meta,
+              createdAt: Date.now()
+            };
+            await store.setJSON(id, record);
+            savedRecords.push(record);
+          }
+          return Response.json({ status: "completed", records: savedRecords });
+        }
+
+        return Response.json({ status: status || "PROCESSING", raw: pollData });
       }
 
+      // 2. Submit New Job
       const isVideo = body.mode === "video";
       const refs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
-      const duration = Number(body.duration) === 5 ? 5 : 10;
+      const singleRef = refs.slice(0, 1); // Max 1 reference image for both modes
 
-      const endpoint = isVideo
-        ? `${baseUrl}/videos/generations`
-        : `${baseUrl}/images/generations`;
+      if (isVideo) {
+        // Endpoint: POST https://api.wizzx.ai/api/v1/task/submit/seedance-2.0-mini
+        const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
+        const hasRef = singleRef.length > 0;
+        const payload = {
+          prompt: body.prompt,
+          type: hasRef ? "image-to-video" : "text-to-video",
+          duration,
+          resolution: "720p",
+          aspect_ratio: "9:16",
+          generate_audio: body.audio !== false,
+          ...(hasRef ? { image_urls: singleRef } : {})
+        };
 
-      const payload = isVideo
-        ? {
-            model: "seedance-pro-fast",
-            prompt: body.prompt,
-            aspect_ratio: "9:16",
-            duration,
-            resolution: "720p",
-            audio: Boolean(body.audio),
-            ...(refs[0] ? { image: refs[0], image_url: refs[0] } : {})
-          }
-        : {
-            model: "gpt-image-2.5-sunburst",
-            prompt: body.prompt,
-            aspect_ratio: "9:16",
-            size: "1024x1792",
-            n: Number(body.count) || 1,
-            ...(refs.length > 0
-              ? {
-                  image: refs[0],
-                  image_url: refs[0],
-                  images: refs,
-                  reference_images: refs
-                }
-              : {})
-          };
-
-      const apiRes = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await apiRes.json();
-
-      if (!apiRes.ok) {
-        return Response.json(
-          { error: data.error?.message || data.message || "API Request Failed", raw: data },
-          { status: apiRes.status }
-        );
-      }
-
-      const directUrls = [];
-      if (Array.isArray(data.data)) {
-        data.data.forEach((d) => {
-          if (d.url) directUrls.push(d.url);
-          else if (d.b64_json) directUrls.push(`data:image/png;base64,${d.b64_json}`);
+        const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify(payload)
         });
-      } else if (data.url || data.video_url) {
-        directUrls.push(data.url || data.video_url);
-      }
+        const data = await apiRes.json();
 
-      if (directUrls.length > 0) {
-        const savedRecords = [];
-        for (const url of directUrls) {
-          const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          const record = {
-            id,
-            type: body.mode,
-            url,
-            prompt: body.prompt,
-            model: payload.model,
-            meta: isVideo
-              ? `${duration}s • 720p • 9:16`
-              : `9:16 • ${refs.length ? refs.length + " Refs" : "Sunburst"}`,
-            createdAt: Date.now()
-          };
-          await store.setJSON(id, record);
-          savedRecords.push(record);
+        if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+          return Response.json(
+            { error: data.message || data.error?.message || "Video submission failed", raw: data },
+            { status: apiRes.ok ? 400 : apiRes.status }
+          );
         }
-        return Response.json({ status: "completed", records: savedRecords });
-      }
 
-      const taskId = data.id || data.task_id || data.prediction_id;
-      if (taskId) {
-        return Response.json({ status: "processing", taskId });
-      }
+        const taskId = data.data?.task_id || data.task_id;
+        if (taskId) {
+          return Response.json({
+            status: "processing",
+            taskId,
+            meta: `${duration}s • 720p • 9:16`
+          });
+        }
+        return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
+      } else {
+        // Endpoint: POST https://api.wizzx.ai/api/v1/task/submit/gpt-image-2.5
+        const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
+        const taskIds = [];
 
-      return Response.json({ error: "অজানা রেসপন্স ফরম্যাট", raw: data }, { status: 500 });
+        for (let i = 0; i < batchCount; i++) {
+          const payload = {
+            prompt: body.prompt,
+            version: "sunburst",
+            aspect_ratio: "9:16",
+            resolution: "1K",
+            ...(singleRef.length > 0 ? { image_urls: singleRef } : {})
+          };
+
+          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/gpt-image-2.5`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${apiKey}`
+            },
+            body: JSON.stringify(payload)
+          });
+          const data = await apiRes.json();
+
+          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+            return Response.json(
+              { error: data.message || data.error?.message || "Image submission failed", raw: data },
+              { status: apiRes.ok ? 400 : apiRes.status }
+            );
+          }
+
+          const tid = data.data?.task_id || data.task_id;
+          if (tid) taskIds.push(tid);
+        }
+
+        if (taskIds.length > 0) {
+          return Response.json({
+            status: "processing",
+            taskIds,
+            meta: `9:16 • 1K${singleRef.length ? " • 1 Ref" : " • Sunburst"}`
+          });
+        }
+        return Response.json({ error: "Task ID পাওয়া যায়নি" }, { status: 500 });
+      }
     } catch (err) {
       return Response.json({ error: err.message }, { status: 500 });
     }

@@ -91,7 +91,7 @@
             <span>🔒</span>
           </div>
           <div id="lockedModelLabel" class="text-xs font-bold text-purple-300 mt-1 truncate">
-            seedance-pro-fast
+            seedance-2.0-mini
           </div>
         </div>
         <div class="p-3 rounded-2xl bg-emerald-950/25 border border-emerald-500/30">
@@ -105,24 +105,24 @@
         </div>
       </div>
 
-      <!-- Reference Images Upload -->
+      <!-- Reference Image Upload (Max 1 Image) -->
       <div>
         <div class="flex items-center justify-between mb-1.5">
           <label class="text-xs font-semibold text-zinc-200">
-            Reference Images <span id="refLimitBadge" class="text-[11px] text-emerald-400 font-normal">(Max 1 frame)</span>
+            Reference Image <span class="text-[11px] text-emerald-400 font-normal">(Max 1 image)</span>
           </label>
           <button id="clearAllRefsBtn" type="button" onclick="clearAllRefs()" class="hidden text-[11px] text-rose-400 hover:underline">
-            Clear all
+            Remove
           </button>
         </div>
 
         <div onclick="document.getElementById('refInput').click()" class="border border-dashed border-purple-500/40 hover:border-emerald-400 rounded-2xl p-3 text-center cursor-pointer bg-zinc-950/60 hover:bg-purple-950/15 transition">
-          <input type="file" id="refInput" accept="image/*" multiple class="hidden" onchange="handleFiles(event)" />
-          <p class="text-xs text-purple-200 font-medium">+ Click to Upload Reference Image(s)</p>
-          <p id="refSubHint" class="text-[10px] text-zinc-500 mt-0.5">Optional starting frame for Video</p>
+          <input type="file" id="refInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFiles(event)" />
+          <p class="text-xs text-purple-200 font-medium">+ Click to Upload Reference Image</p>
+          <p id="refSubHint" class="text-[10px] text-zinc-500 mt-0.5">Optional starting frame (Max 1 image)</p>
         </div>
 
-        <div id="refGrid" class="hidden grid grid-cols-5 gap-2 mt-2.5"></div>
+        <div id="refGrid" class="hidden grid grid-cols-4 gap-2 mt-2.5"></div>
       </div>
 
       <!-- Prompt Input -->
@@ -131,17 +131,16 @@
         <textarea id="promptInput" rows="4" placeholder="Describe your scene, character pose, lighting, camera motion..." class="w-full rounded-2xl bg-zinc-950/90 border border-purple-500/25 focus:border-emerald-400 focus:outline-none p-3.5 text-xs text-zinc-100 placeholder-zinc-600 resize-none transition"></textarea>
       </div>
 
-      <!-- Video Specific Controls (5s / 10s Buttons & Locked 720p) -->
+      <!-- Video Specific Controls (Seedance 2.0 Mini: 4-15s Slider, Locked 720p, Audio Toggle) -->
       <div id="videoControls" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-zinc-200 mb-1.5">Video Duration</label>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" onclick="setDuration(5)" class="dur-btn py-2.5 rounded-xl text-xs font-semibold bg-zinc-950 border border-purple-500/25 text-zinc-400 hover:text-emerald-300 transition" data-val="5">
-              5 Seconds (5s)
-            </button>
-            <button type="button" onclick="setDuration(10)" class="dur-btn py-2.5 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400 text-emerald-300 transition" data-val="10">
-              10 Seconds (10s)
-            </button>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="font-semibold text-zinc-200">Video Duration</span>
+            <span id="durValue" class="font-mono font-bold text-emerald-400">5s</span>
+          </div>
+          <input id="durSlider" type="range" min="4" max="15" value="5" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-full accent-emerald-400 cursor-pointer" />
+          <div class="flex justify-between text-[10px] text-zinc-500 mt-1">
+            <span>4s</span><span>8s</span><span>12s</span><span>15s</span>
           </div>
         </div>
 
@@ -208,7 +207,6 @@
 
   <script>
     let currentMode = "video";
-    let selectedDuration = 10;
     let selectedCount = 1;
     let referenceImages = [];
     let allItemsCache = [];
@@ -262,17 +260,12 @@
 
       document.getElementById("modelRoleLabel").textContent = isVid ? "Video Model" : "Image Model";
       document.getElementById("lockedModelLabel").textContent = isVid
-        ? "seedance-pro-fast"
-        : "gpt-image-2.5-sunburst";
+        ? "seedance-2.0-mini"
+        : "gpt-image-2.5 (sunburst)";
 
-      document.getElementById("refLimitBadge").textContent = isVid ? "(Max 1 frame)" : "(Up to 10 images)";
       document.getElementById("refSubHint").textContent = isVid
-        ? "Optional starting frame for Video"
-        : "Upload up to 10 character/style reference images";
-      if (isVid && referenceImages.length > 1) {
-        referenceImages = [referenceImages[0]];
-        renderRefGrid();
-      }
+        ? "Optional starting frame (Max 1 image)"
+        : "Optional style/character reference (Max 1 image)";
 
       document.getElementById("videoControls").classList.toggle("hidden", !isVid);
       document.getElementById("imageControls").classList.toggle("hidden", isVid);
@@ -287,16 +280,6 @@
       renderFilteredGallery();
     }
 
-    function setDuration(val) {
-      selectedDuration = val;
-      document.querySelectorAll(".dur-btn").forEach((btn) => {
-        const active = Number(btn.dataset.val) === val;
-        btn.className = active
-          ? "dur-btn py-2.5 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400 text-emerald-300 transition"
-          : "dur-btn py-2.5 rounded-xl text-xs font-semibold bg-zinc-950 border border-purple-500/25 text-zinc-400 hover:text-emerald-300 transition";
-      });
-    }
-
     function setCount(val) {
       selectedCount = val;
       document.querySelectorAll(".cnt-btn").forEach((btn) => {
@@ -308,34 +291,15 @@
     }
 
     function handleFiles(e) {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      const maxAllowed = currentMode === "video" ? 1 : 10;
-
-      if (currentMode === "video") {
-        referenceImages = [];
-      }
-
-      const remaining = maxAllowed - referenceImages.length;
-      if (remaining <= 0) {
-        alert(`Maximum ${maxAllowed} reference image(s) allowed in ${currentMode} mode.`);
-        return;
-      }
-
-      files.slice(0, remaining).forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          referenceImages.push(reader.result);
-          renderRefGrid();
-        };
-        reader.readAsDataURL(file);
-      });
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        referenceImages = [reader.result];
+        renderRefGrid();
+      };
+      reader.readAsDataURL(file);
       e.target.value = "";
-    }
-
-    function removeRefAt(index) {
-      referenceImages.splice(index, 1);
-      renderRefGrid();
     }
 
     function clearAllRefs() {
@@ -356,13 +320,12 @@
       clearBtn.classList.remove("hidden");
       grid.innerHTML = referenceImages
         .map(
-          (src, idx) => `
-        <div class="relative aspect-square rounded-xl overflow-hidden border border-emerald-500/40 bg-black group">
+          (src) => `
+        <div class="relative aspect-square rounded-xl overflow-hidden border border-emerald-500/40 bg-black">
           <img src="${src}" class="w-full h-full object-cover" />
-          <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 hover:bg-rose-600 text-white text-[9px] flex items-center justify-center">
+          <button type="button" onclick="clearAllRefs()" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 hover:bg-rose-600 text-white text-[9px] flex items-center justify-center">
             ✕
           </button>
-          <span class="absolute bottom-0.5 left-1 text-[9px] font-bold text-emerald-300 drop-shadow">#${idx + 1}</span>
         </div>`
         )
         .join("");
@@ -391,15 +354,16 @@
 
       const btn = document.getElementById("genBtn");
       btn.disabled = true;
-      startTimer(currentMode === "video" ? "Rendering Video..." : "Generating Image...");
+      startTimer(currentMode === "video" ? "Submitting Video Task..." : "Submitting Image Task...");
+
+      const durationVal = Number(document.getElementById("durSlider").value) || 5;
 
       try {
         const payload = {
           mode: currentMode,
           prompt,
           referenceImages,
-          duration: selectedDuration,
-          resolution: "720p",
+          duration: durationVal,
           audio: document.getElementById("audioSelect").value === "true",
           count: selectedCount
         };
@@ -414,12 +378,13 @@
         });
         const data = await res.json();
 
-        if (!res.ok) throw new Error(data.error || "Generation failed");
+        if (!res.ok) throw new Error(data.error || "Submission failed");
 
-        if (data.status === "completed") {
-          await loadGallery();
-        } else if (data.status === "processing" && data.taskId) {
-          await pollTask(data.taskId, prompt);
+        const taskList = data.taskIds || (data.taskId ? [data.taskId] : []);
+        if (taskList.length > 0) {
+          document.getElementById("statusText").textContent =
+            currentMode === "video" ? "Rendering Video..." : `Generating ${taskList.length} Image(s)...`;
+          await Promise.all(taskList.map((tid) => pollTask(tid, prompt, data.meta, durationVal)));
         }
       } catch (err) {
         alert("Error: " + err.message);
@@ -429,8 +394,8 @@
       }
     }
 
-    async function pollTask(taskId, prompt) {
-      for (let i = 0; i < 60; i++) {
+    async function pollTask(taskId, prompt, meta, durationVal) {
+      for (let i = 0; i < 75; i++) {
         await new Promise((r) => setTimeout(r, 4000));
         const res = await fetch("/.netlify/functions/studio", {
           method: "POST",
@@ -443,11 +408,14 @@
             taskId,
             mode: currentMode,
             prompt,
-            model: currentMode === "video" ? "seedance-pro-fast" : "gpt-image-2.5-sunburst",
-            meta: `${selectedDuration}s • 720p • 9:16`
+            model: currentMode === "video" ? "seedance-2.0-mini" : "gpt-image-2.5",
+            meta: meta || (currentMode === "video" ? `${durationVal}s • 720p • 9:16` : "9:16 • 1K")
           })
         });
         const data = await res.json();
+        if (!res.ok || data.status === "failed") {
+          throw new Error(data.error || "Task failed on Wizzx AI.");
+        }
         if (data.status === "completed") {
           await loadGallery();
           return;
