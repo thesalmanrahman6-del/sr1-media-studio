@@ -186,46 +186,58 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // GPT Image 2.5 supports up to 16 reference images in exact selection order & 1-4 batch count
+        // GPT Image 2.5: flare (fast) or sunburst (fine editing), up to 16 refs
         const imageRefs = refs.slice(0, 16);
         const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
+        const version = body.version === "sunburst" ? "sunburst" : "flare";
         const taskIds = [];
 
-        for (let i = 0; i < batchCount; i++) {
+        // Enhance prompt adherence when strict instruction mode is enabled
+        let finalPrompt = body.prompt;
+        if (body.strictPrompt !== false) {
+          finalPrompt = `${body.prompt}
+
+[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Do not substitute shirt types (e.g., keep collared button-up shirt distinct from t-shirt/tee) or alter requested colors.]`;
+        }
+
+        // Submit all batch tasks in parallel for faster response
+        const requests = Array.from({ length: batchCount }, () => {
           const payload = {
-            prompt: body.prompt,
-            version: "sunburst",
+            prompt: finalPrompt,
+            version,
             aspect_ratio: "9:16",
             resolution: "1K",
             ...(imageRefs.length > 0 ? { image_urls: imageRefs } : {})
           };
 
-          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/gpt-image-2.5`, {
+          return fetch(`${rawBase}/api/v1/task/submit/gpt-image-2.5`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${apiKey}`
             },
             body: JSON.stringify(payload)
-          });
-          const data = await apiRes.json();
+          }).then((r) => r.json().then((d) => ({ ok: r.ok, status: r.status, data: d })));
+        });
 
-          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+        const results = await Promise.all(requests);
+        for (const resItem of results) {
+          if (!resItem.ok || (resItem.data.code !== undefined && resItem.data.code !== 0)) {
             return Response.json(
-              { error: data.message || data.error?.message || "Image submission failed", raw: data },
-              { status: apiRes.ok ? 400 : apiRes.status }
+              { error: resItem.data.message || resItem.data.error?.message || "Image submission failed", raw: resItem.data },
+              { status: resItem.ok ? 400 : resItem.status }
             );
           }
-
-          const tid = data.data?.task_id || data.task_id;
+          const tid = resItem.data.data?.task_id || resItem.data.task_id;
           if (tid) taskIds.push(tid);
         }
 
         if (taskIds.length > 0) {
+          const verLabel = version === "flare" ? "Flare Fast" : "Sunburst";
           return Response.json({
             status: "processing",
             taskIds,
-            meta: `9:16 • 1K${imageRefs.length ? " • " + imageRefs.length + " Refs" : " • Sunburst"}`
+            meta: `9:16 • ${verLabel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`
           });
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি" }, { status: 500 });
