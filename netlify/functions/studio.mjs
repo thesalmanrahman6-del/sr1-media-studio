@@ -265,7 +265,7 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (Default: gpt-image-2.6, selectable 2.6 or 2.5)
+        // IMAGE STUDIO -> Official OpenAI API (gpt-image-1 / gpt-image-1-mini)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -276,7 +276,8 @@ export default async (req) => {
 
         const imageRefs = refs.slice(0, 16);
         const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
-        const requestedModel = body.imageModel === "gpt-image-2.5" ? "gpt-image-2.5" : "gpt-image-2.6";
+        const allowedModels = ["gpt-image-1", "gpt-image-1-mini"];
+        const requestedModel = allowedModels.includes(body.imageModel) ? body.imageModel : "gpt-image-1";
 
         let finalPrompt = body.prompt;
         if (body.strictPrompt !== false) {

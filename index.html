@@ -154,7 +154,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-purple-950/80 border border-purple-500/35 text-purple-300">
-              🔒 gpt-image-2.6
+              🔒 gpt-image-1
             </span>
             <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/35 text-emerald-300">
               🔒 9:16
@@ -167,7 +167,7 @@
             </button>
           </div>
 
-          <!-- Independent Active Jobs Status (Shows Image jobs in Image tab, Video jobs in Video tab) -->
+          <!-- Independent Active Jobs Status -->
           <div class="flex items-center gap-2">
             <div id="bgOtherModePill" onclick="switchToOtherActiveMode()" class="hidden cursor-pointer px-2.5 py-1 rounded-full bg-purple-950/80 border border-purple-500/40 text-[11px] text-purple-200 hover:border-emerald-400 transition"></div>
             <div id="statusBox" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200">
@@ -178,7 +178,7 @@
           </div>
         </div>
 
-        <!-- Serial Reference Image Strip (Strictly isolated per mode) -->
+        <!-- Serial Reference Image Strip -->
         <div id="refGrid" class="hidden flex items-center gap-2 overflow-x-auto pb-1 px-1"></div>
 
         <!-- Row 2: Main Prompt Textarea + Non-Blocking Generate Button -->
@@ -217,8 +217,8 @@
           <!-- Image Controls -->
           <div id="imageControls" class="flex items-center gap-2 flex-wrap">
             <select id="imageModelSelect" onchange="updateImageModelBadge()" class="rounded-xl bg-zinc-950 border border-purple-500/35 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 focus:border-emerald-400 focus:outline-none">
-              <option value="gpt-image-2.6" selected>✨ gpt-image-2.6</option>
-              <option value="gpt-image-2.5">☀️ gpt-image-2.5</option>
+              <option value="gpt-image-1" selected>✨ gpt-image-1 (Pro)</option>
+              <option value="gpt-image-1-mini">⚡ gpt-image-1-mini</option>
             </select>
 
             <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-purple-950/40 border border-purple-500/30 text-[11px] text-purple-200 cursor-pointer">
@@ -259,7 +259,6 @@
   </div>
 
   <script>
-    // Completely isolated state per studio mode so Video & Image never mix or block each other!
     let currentMode = "image";
     let selectedCount = 1;
     const modeState = {
@@ -280,7 +279,6 @@
       modeState[currentMode].prompt = document.getElementById("promptInput").value;
     }
 
-    // Global 100ms ticker that updates active job timers independently for Image & Video
     setInterval(() => {
       updateStatusUI();
     }, 100);
@@ -320,7 +318,6 @@
         statusBox.classList.add("hidden");
       }
 
-      // Show a subtle clickable pill if the OTHER tab has a job running in the background
       const otherMode = currentMode === "image" ? "video" : "image";
       const otherJobs = modeState[otherMode].activeJobs;
       const otherPill = document.getElementById("bgOtherModePill");
@@ -378,7 +375,6 @@
     }
 
     function switchMode(mode) {
-      // Save current prompt before switching tabs
       syncCurrentPromptToState();
 
       currentMode = mode;
@@ -391,14 +387,13 @@
         ? "px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-emerald-500 text-white shadow-md transition flex items-center gap-1.5"
         : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-300 transition flex items-center gap-1.5";
 
-      const imgModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6";
+      const imgModel = document.getElementById("imageModelSelect")?.value || "gpt-image-1";
       document.getElementById("lockedModelBadge").textContent = isVid
         ? "🔒 seedance-2.0-mini"
         : `🔒 ${imgModel}`;
 
       document.getElementById("refLimitBadge").textContent = isVid ? "(Max 1)" : "(Up to 16)";
 
-      // Restore this mode's own prompt & reference images!
       document.getElementById("promptInput").value = modeState[mode].prompt || "";
       renderRefGrid();
 
@@ -418,7 +413,7 @@
 
     function updateImageModelBadge() {
       if (currentMode === "image") {
-        const imgModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6";
+        const imgModel = document.getElementById("imageModelSelect")?.value || "gpt-image-1";
         document.getElementById("lockedModelBadge").textContent = `🔒 ${imgModel}`;
       }
     }
@@ -744,7 +739,6 @@
         .join("");
     }
 
-    // Reuse Prompt & Reference Images into that item's own studio mode
     function reuseItem(id) {
       const item = allItemsCache.find((x) => String(x.id) === String(id));
       if (!item) return;
@@ -778,10 +772,9 @@
       }, 900);
     }
 
-    // Non-blocking concurrent generation! Can run Image & Video simultaneously AND queue multiple clicks!
     async function generateMedia() {
       syncCurrentPromptToState();
-      const jobMode = currentMode; // Freeze mode for this specific job so tab switching never mixes it up!
+      const jobMode = currentMode;
       const prompt = (modeState[jobMode].prompt || "").trim();
       if (!prompt) return alert("Please enter a prompt first!");
 
@@ -794,7 +787,7 @@
       const activeRefUrls = modeState[jobMode].referenceImages.map((r) => r.dataUrl);
       const batchCount = selectedCount;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
-      const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6";
+      const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-1";
 
       try {
         const payload = {
@@ -820,13 +813,11 @@
 
         if (!res.ok) throw new Error(data.error || "Submission failed");
 
-        // OpenAI Image returns completed records immediately
         if (data.status === "completed") {
           await loadGallery();
           return;
         }
 
-        // Wizzx Video returns taskId -> poll independently in background
         const taskList = data.taskIds || (data.taskId ? [data.taskId] : []);
         if (taskList.length > 0) {
           await Promise.all(
@@ -899,7 +890,6 @@
       }
     }
 
-    // Strictly separates Image gallery & Video gallery so they NEVER mix!
     function renderFilteredGallery() {
       const grid = document.getElementById("galleryGrid");
       const activeTabMode = currentMode;
