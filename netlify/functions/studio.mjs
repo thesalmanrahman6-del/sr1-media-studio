@@ -171,6 +171,7 @@ export default async (req) => {
 
         if (status === "SUCCEEDED" || finalUrls.length > 0) {
           const savedRecords = [];
+          const usedRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
           for (const mediaUrl of finalUrls) {
             const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             const record = {
@@ -180,6 +181,7 @@ export default async (req) => {
               prompt: body.prompt,
               model: body.model,
               meta: body.meta,
+              referenceImages: usedRefs,
               createdAt: Date.now()
             };
             await store.setJSON(id, record);
@@ -355,6 +357,7 @@ export default async (req) => {
             prompt: body.prompt,
             model: "gpt-image-2.5-sunburst",
             meta: `9:16 • OpenAI Sunburst${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
+            referenceImages: imageRefs,
             createdAt: Date.now()
           };
           await store.setJSON(id, record);
