@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 
-function dataUrlToBlob(dataUrl) {
+function parseDataUrl(dataUrl) {
   const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
   if (!match) {
     throw new Error("Invalid reference image format.");
@@ -8,7 +8,12 @@ function dataUrlToBlob(dataUrl) {
   const mimeType = match[1];
   const base64Data = match[2];
   const buffer = Buffer.from(base64Data, "base64");
-  const ext = mimeType.split("/")[1] || "png";
+  const ext = (mimeType.split("/")[1] || "png").replace("jpeg", "jpg");
+  return { mimeType, buffer, ext };
+}
+
+function dataUrlToBlob(dataUrl) {
+  const { mimeType, buffer, ext } = parseDataUrl(dataUrl);
   return {
     blob: new Blob([buffer], { type: mimeType }),
     filename: `ref.${ext}`
@@ -16,6 +21,40 @@ function dataUrlToBlob(dataUrl) {
 }
 
 export default async (req) => {
+  const url = new URL(req.url);
+  const store = getStore("sr1-media-studio-vault");
+  const refStore = getStore("sr1-media-studio-refs");
+  const publicTempStore = getStore("sr1-media-studio-public-refs");
+
+  // Public HTTPS Image Bridge for Wizzx.ai Video API (serves https://.../studio/img/<id>.png)
+  if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
+    try {
+      let imgId = url.searchParams.get("img_id");
+      if (!imgId && url.pathname.includes("/img/")) {
+        const lastPart = url.pathname.split("/img/")[1] || "";
+        imgId = lastPart.replace(/\.[a-zA-Z0-9]+$/, "");
+      }
+      if (!imgId) {
+        return new Response("Missing image ID", { status: 400 });
+      }
+      const record = await publicTempStore.get(imgId, { type: "json" });
+      if (!record || !record.dataUrl) {
+        return new Response("Image not found", { status: 404 });
+      }
+      const { mimeType, buffer } = parseDataUrl(record.dataUrl);
+      return new Response(buffer, {
+        status: 200,
+        headers: {
+          "Content-Type": mimeType,
+          "Cache-Control": "public, max-age=86400"
+        }
+      });
+    } catch (err) {
+      return new Response("Error serving image: " + err.message, { status: 500 });
+    }
+  }
+
+  // PIN Security Check for all Studio actions
   const adminPin = process.env.STUDIO_PIN || "1234";
   const providedPin = req.headers.get("x-studio-pin");
 
@@ -26,16 +65,12 @@ export default async (req) => {
     );
   }
 
-  const store = getStore("sr1-media-studio-vault");
-  const refStore = getStore("sr1-media-studio-refs");
-
   if (req.headers.get("x-verify-only") === "true") {
     return Response.json({ verified: true });
   }
 
   // GET: Fetch generated gallery items OR saved character/reference library
   if (req.method === "GET") {
-    const url = new URL(req.url);
     const type = url.searchParams.get("type");
 
     if (type === "refs") {
@@ -176,6 +211,22 @@ export default async (req) => {
         const singleRef = refs.slice(0, 1);
         const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
         const hasRef = singleRef.length > 0;
+
+        // Convert Base64 dataUrl into a real public https:// URL for Wizzx Seedance 2.0 Mini
+        let publicImageUrls = [];
+        if (hasRef) {
+          const rawImg = singleRef[0];
+          if (rawImg.startsWith("http://") || rawImg.startsWith("https://")) {
+            publicImageUrls = [rawImg];
+          } else {
+            const { ext } = parseDataUrl(rawImg);
+            const tempId = `vidref_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            await publicTempStore.setJSON(tempId, { dataUrl: rawImg, createdAt: Date.now() });
+            const publicUrl = `${url.origin}/.netlify/functions/studio/img/${tempId}.${ext}`;
+            publicImageUrls = [publicUrl];
+          }
+        }
+
         const payload = {
           prompt: body.prompt,
           type: hasRef ? "image-to-video" : "text-to-video",
@@ -183,7 +234,7 @@ export default async (req) => {
           resolution: "720p",
           aspect_ratio: "9:16",
           generate_audio: body.audio !== false,
-          ...(hasRef ? { image_urls: singleRef } : {})
+          ...(hasRef ? { image_urls: publicImageUrls } : {})
         };
 
         const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
@@ -237,7 +288,7 @@ export default async (req) => {
           formData.append("model", openaiModel);
           formData.append("prompt", finalPrompt);
           formData.append("n", String(batchCount));
-          formData.append("size", "1024x1536"); // 9:16 vertical portrait
+          formData.append("size", "1024x1536");
           formData.append("quality", "high");
           formData.append("input_fidelity", "high");
 
@@ -272,7 +323,7 @@ export default async (req) => {
               model: openaiModel,
               prompt: finalPrompt,
               n: batchCount,
-              size: "1024x1536", // 9:16 vertical portrait
+              size: "1024x1536",
               quality: "high"
             })
           });
