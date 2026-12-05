@@ -12,12 +12,32 @@ export default async (req) => {
   }
 
   const store = getStore("sr1-media-studio-vault");
+  const refStore = getStore("sr1-media-studio-refs");
 
   if (req.headers.get("x-verify-only") === "true") {
     return Response.json({ verified: true });
   }
 
+  // GET: Fetch generated gallery items OR saved character/reference library
   if (req.method === "GET") {
+    const url = new URL(req.url);
+    const type = url.searchParams.get("type");
+
+    if (type === "refs") {
+      try {
+        const { blobs } = await refStore.list();
+        const refs = await Promise.all(
+          blobs.map(async (b) => await refStore.get(b.key, { type: "json" }))
+        );
+        const validRefs = refs
+          .filter(Boolean)
+          .sort((a, b) => b.createdAt - a.createdAt);
+        return Response.json({ refs: validRefs });
+      } catch (err) {
+        return Response.json({ refs: [], error: err.message }, { status: 500 });
+      }
+    }
+
     try {
       const { blobs } = await store.list();
       const items = await Promise.all(
@@ -32,15 +52,37 @@ export default async (req) => {
     }
   }
 
+  // DELETE: Delete generated media OR saved reference asset
   if (req.method === "DELETE") {
-    const { id } = await req.json();
-    if (id) await store.delete(id);
+    const { id, target } = await req.json();
+    if (id) {
+      if (target === "ref") {
+        await refStore.delete(id);
+      } else {
+        await store.delete(id);
+      }
+    }
     return Response.json({ deleted: true });
   }
 
+  // POST: Save reference asset, Poll task, or Submit generation
   if (req.method === "POST") {
     try {
       const body = await req.json();
+
+      // Save a reusable Reference Image / Character to team cloud library
+      if (body.action === "save_ref") {
+        const id = `ref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const record = {
+          id,
+          name: (body.name || "Character").trim(),
+          dataUrl: body.dataUrl,
+          createdAt: Date.now()
+        };
+        await refStore.setJSON(id, record);
+        return Response.json({ saved: true, ref: record });
+      }
+
       let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
       rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
       const apiKey = process.env.WIZZX_API_KEY;
@@ -52,7 +94,7 @@ export default async (req) => {
         );
       }
 
-      // 1. Poll Wizzx Task Status: POST https://api.wizzx.ai/api/v1/task/status
+      // 1. Poll Wizzx Task Status
       if (body.action === "poll") {
         const pollRes = await fetch(`${rawBase}/api/v1/task/status`, {
           method: "POST",
@@ -102,10 +144,9 @@ export default async (req) => {
       // 2. Submit New Job
       const isVideo = body.mode === "video";
       const refs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
-      const singleRef = refs.slice(0, 1); // Max 1 reference image for both modes
 
       if (isVideo) {
-        // Endpoint: POST https://api.wizzx.ai/api/v1/task/submit/seedance-2.0-mini
+        const singleRef = refs.slice(0, 1); // Seedance 2.0 Mini max 1 ref
         const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
         const hasRef = singleRef.length > 0;
         const payload = {
@@ -145,7 +186,8 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // Endpoint: POST https://api.wizzx.ai/api/v1/task/submit/gpt-image-2.5
+        // GPT Image 2.5 supports up to 16 reference images & 1-4 batch count
+        const imageRefs = refs.slice(0, 16);
         const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
         const taskIds = [];
 
@@ -155,7 +197,7 @@ export default async (req) => {
             version: "sunburst",
             aspect_ratio: "9:16",
             resolution: "1K",
-            ...(singleRef.length > 0 ? { image_urls: singleRef } : {})
+            ...(imageRefs.length > 0 ? { image_urls: imageRefs } : {})
           };
 
           const apiRes = await fetch(`${rawBase}/api/v1/task/submit/gpt-image-2.5`, {
@@ -183,7 +225,7 @@ export default async (req) => {
           return Response.json({
             status: "processing",
             taskIds,
-            meta: `9:16 • 1K${singleRef.length ? " • 1 Ref" : " • Sunburst"}`
+            meta: `9:16 • 1K${imageRefs.length ? " • " + imageRefs.length + " Refs" : " • Sunburst"}`
           });
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি" }, { status: 500 });
