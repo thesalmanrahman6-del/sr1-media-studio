@@ -404,11 +404,10 @@ export default async (req) => {
 
       if (isVideo) {
         const videoModel = body.videoModel === "seedance-2.0-mini" ? "seedance-2.0-mini" : "seedance-1.5-pro";
-        const resolution = body.resolution === "480p" ? "480p" : "720p";
+        const resolution = body.resolution === "720p" ? "720p" : "480p";
         const singleRefList = await resolveAllRefDataUrls(1);
         const hasRef = singleRefList.length > 0;
 
-        // Convert Base64 image into public HTTPS URL if a reference frame is selected
         let publicImageUrls = [];
         if (hasRef) {
           const rawImg = singleRefList[0];
@@ -424,7 +423,6 @@ export default async (req) => {
         }
 
         if (videoModel === "seedance-1.5-pro") {
-          // VIDEO STUDIO -> WaveSpeed.ai (bytedance/seedance-v1.5-pro)
           const wsKey = process.env.WAVESPEED_API_KEY;
           if (!wsKey) {
             return Response.json(
@@ -475,7 +473,6 @@ export default async (req) => {
           }
           return Response.json({ error: "WaveSpeed Task ID পাওয়া যায়নি", raw: wsData }, { status: 500 });
         } else {
-          // VIDEO STUDIO -> Wizzx.ai (seedance-2.0-mini)
           let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
           rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
           const wizzxKey = process.env.WIZZX_API_KEY;

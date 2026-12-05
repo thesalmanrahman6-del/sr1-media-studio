@@ -4,12 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SR1 Media Studio</title>
-  <!-- Browser Tab Favicon using SR1 Logo -->
   <link rel="icon" type="image/svg+xml" href="./sr1-logo.svg" />
   <link rel="apple-touch-icon" href="./sr1-logo.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    /* SR1 Brand Color Scheme: Charcoal (#181818 / #111111) + Neon Lime-Green (#c6ff42) */
     body {
       background: radial-gradient(circle at top, #232818 0%, #141414 48%, #0d0d0d 100%);
       color: #f4f4f5;
@@ -30,7 +28,7 @@
 </head>
 <body class="h-screen flex flex-col overflow-hidden selection:bg-[#c6ff42] selection:text-[#181818]">
 
-  <!-- PIN Lock Gate Screen (SR1 Charcoal & Neon Lime Theme) -->
+  <!-- PIN Lock Gate Screen -->
   <div id="pinGate" class="fixed inset-0 z-50 bg-[#0d0d0d]/95 backdrop-blur-xl flex items-center justify-center p-4">
     <div class="max-w-sm w-full bg-[#1a1a1a]/95 border border-[#c6ff42]/35 rounded-3xl p-8 text-center space-y-6 shadow-[0_0_55px_rgba(198,255,66,0.16)]">
       <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-[#c6ff42]/60 shadow-lg shadow-[#c6ff42]/20" />
@@ -101,7 +99,7 @@
     </div>
   </div>
 
-  <!-- Top Navbar (Image Studio FIRST, Video Studio SECOND, SR1 Charcoal & Neon Lime Theme) -->
+  <!-- Top Navbar -->
   <header class="h-14 border-b border-[#c6ff42]/20 bg-[#141414]/85 backdrop-blur-md px-5 flex items-center justify-between shrink-0 z-20">
     <div class="flex items-center gap-2.5">
       <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-9 h-9 rounded-xl object-cover border border-[#c6ff42]/60 shadow-md shadow-[#c6ff42]/15" />
@@ -200,13 +198,22 @@
         <!-- Serial Reference Image Strip -->
         <div id="refGrid" class="hidden flex items-center gap-2 overflow-x-auto pb-1 px-1"></div>
 
-        <!-- Row 2: Main Prompt Textarea + Non-Blocking Generate Button -->
-        <div class="flex items-end gap-2.5 bg-[#101010] border border-zinc-800 focus-within:border-[#c6ff42]/75 rounded-2xl p-2.5 transition">
+        <!-- Row 2: Main Prompt Textarea + Expand/Collapse Button + Generate Button -->
+        <div class="flex items-end gap-2 bg-[#101010] border border-zinc-800 focus-within:border-[#c6ff42]/75 rounded-2xl p-2.5 transition">
           <textarea id="promptInput" rows="2"
             oninput="syncCurrentPromptToState()"
             onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); generateMedia(); }"
             placeholder="Describe your scene in detail (Shift+Enter for new line, Enter to generate)..."
-            class="flex-1 bg-transparent text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none leading-relaxed max-h-28"></textarea>
+            class="flex-1 bg-transparent text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none leading-relaxed max-h-28 transition-all duration-200"></textarea>
+
+          <!-- Expand / Collapse Prompt Box Icon Button -->
+          <button type="button" id="expandPromptBtn" onclick="togglePromptExpand()"
+            title="Expand / Collapse Prompt Box"
+            class="p-2.5 rounded-xl bg-[#1c1c1c] hover:bg-[#262b1d] border border-zinc-800 hover:border-[#c6ff42]/60 text-zinc-400 hover:text-[#c6ff42] shrink-0 transition cursor-pointer">
+            <svg id="expandPromptIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+            </svg>
+          </button>
 
           <button id="genBtn" onclick="generateMedia()"
             class="px-5 py-3 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] font-extrabold text-xs sm:text-sm text-[#181818] shadow-lg shadow-[#c6ff42]/20 shrink-0 transition cursor-pointer">
@@ -254,19 +261,19 @@
             </div>
           </div>
 
-          <!-- Video Controls (Dropdown for Seedance 1.5 Pro vs 2.0 Mini + 480p / 720p selector + Duration + Audio) -->
+          <!-- Video Controls (Dropdown for Seedance 1.5 Pro vs 2.0 Mini + Dropdown for 480p default / 720p + Duration + Audio) -->
           <div id="videoControls" class="hidden flex items-center gap-2 flex-wrap">
             <!-- Video Model Dropdown -->
-            <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none">
+            <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
               <option value="seedance-1.5-pro" selected>🚀 Seedance 1.5 Pro (WaveSpeed)</option>
               <option value="seedance-2.0-mini">⚡ Seedance 2.0 Mini (Wizzx)</option>
             </select>
 
-            <!-- Resolution Selector: 480p & 720p -->
-            <div class="flex items-center bg-[#111111] p-0.5 rounded-xl border border-zinc-800">
-              <button type="button" onclick="setResolution('480p')" class="res-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition cursor-pointer" data-val="480p">480p</button>
-              <button type="button" onclick="setResolution('720p')" class="res-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition cursor-pointer" data-val="720p">720p</button>
-            </div>
+            <!-- Resolution Dropdown Menu (480p always selected by default, 720p option) -->
+            <select id="resolutionSelect" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+              <option value="480p" selected>📺 480p</option>
+              <option value="720p">📺 720p</option>
+            </select>
 
             <!-- Duration Slider -->
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#111111] border border-zinc-800">
@@ -276,7 +283,7 @@
             </div>
 
             <!-- Native Audio -->
-            <select id="audioSelect" class="rounded-xl bg-[#111111] border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 focus:border-[#c6ff42] focus:outline-none">
+            <select id="audioSelect" class="rounded-xl bg-[#111111] border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 focus:border-[#c6ff42] focus:outline-none cursor-pointer">
               <option value="true" selected>🔊 Audio ON</option>
               <option value="false">🔇 Silent</option>
             </select>
@@ -291,7 +298,7 @@
   <script>
     let currentMode = "image";
     let selectedCount = 1;
-    let selectedResolution = "720p";
+    let isPromptExpanded = false;
     const modeState = {
       image: { prompt: "", referenceImages: [], activeJobs: [] },
       video: { prompt: "", referenceImages: [], activeJobs: [] }
@@ -306,6 +313,28 @@
     let activePin = sessionStorage.getItem("sr1_studio_pin") || "";
 
     const CACHE_KEY = "sr1_studio_gallery_cache_v1";
+
+    function togglePromptExpand() {
+      isPromptExpanded = !isPromptExpanded;
+      const box = document.getElementById("promptInput");
+      const icon = document.getElementById("expandPromptIcon");
+      const btn = document.getElementById("expandPromptBtn");
+
+      if (isPromptExpanded) {
+        box.rows = 8;
+        box.classList.remove("max-h-28");
+        box.classList.add("max-h-72");
+        btn.classList.add("border-[#c6ff42]", "text-[#c6ff42]", "bg-[#222719]");
+        icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M9 9L4 4m0 0v4m0-4h4m7 5l5-5m0 0v4m0-4h-4M9 15l-5 5m0 0v-4m0 4h4m7-5l5 5m0 0v-4m0 4h-4" />`;
+      } else {
+        box.rows = 2;
+        box.classList.remove("max-h-72");
+        box.classList.add("max-h-28");
+        btn.classList.remove("border-[#c6ff42]", "text-[#c6ff42]", "bg-[#222719]");
+        icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />`;
+      }
+      box.focus();
+    }
 
     function hydrateFromBrowserCache() {
       try {
@@ -440,7 +469,6 @@
     function onVideoModelChange() {
       const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
       const slider = document.getElementById("durSlider");
-      // Seedance 1.5 Pro supports 4-12s; Seedance 2.0 Mini supports 4-15s
       if (slider) {
         slider.max = vidModel === "seedance-1.5-pro" ? "12" : "15";
         if (Number(slider.value) > Number(slider.max)) {
@@ -455,16 +483,6 @@
             ? "Showing only generated 9:16 videos (WaveSpeed Seedance 1.5 Pro)"
             : "Showing only generated 9:16 videos (Wizzx Seedance 2.0 Mini)";
       }
-    }
-
-    function setResolution(res) {
-      selectedResolution = res;
-      document.querySelectorAll(".res-btn").forEach((btn) => {
-        const active = btn.dataset.val === res;
-        btn.className = active
-          ? "res-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition cursor-pointer"
-          : "res-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition cursor-pointer";
-      });
     }
 
     function switchMode(mode) {
@@ -911,7 +929,7 @@
       const audioEnabled = document.getElementById("audioSelect").value === "true";
       const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
       const videoModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
-      const resolutionVal = selectedResolution || "720p";
+      const resolutionVal = document.getElementById("resolutionSelect")?.value || "480p";
 
       const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       modeState[jobMode].activeJobs.push({
@@ -1197,7 +1215,7 @@
                   </div>
                   <img src="${item.url}" loading="lazy"
                     onload="const el=document.getElementById('loader_${item.id}'); if(el){ el.style.opacity='0'; setTimeout(()=>el.remove(), 300); } this.classList.remove('opacity-0');"
-                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class=\'text-[10px] text-rose-400\'>Preview unavailable</span>';"
+                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class='text-[10px] text-rose-400'>Preview unavailable</span>';"
                     class="w-full h-full object-cover opacity-0 transition-opacity duration-500" />
                 `
             }
