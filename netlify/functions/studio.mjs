@@ -26,7 +26,7 @@ export default async (req) => {
   const refStore = getStore("sr1-media-studio-refs");
   const publicTempStore = getStore("sr1-media-studio-public-refs");
 
-  // Public HTTPS Image Bridge for Wizzx.ai Video API (serves https://.../studio/img/<id>.png)
+  // Public HTTPS Image Bridge for Wizzx.ai Video API
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -54,7 +54,7 @@ export default async (req) => {
     }
   }
 
-  // PIN Security Check for all Studio actions
+  // PIN Security Check
   const adminPin = process.env.STUDIO_PIN || "1234";
   const providedPin = req.headers.get("x-studio-pin");
 
@@ -120,7 +120,7 @@ export default async (req) => {
     try {
       const body = await req.json();
 
-      // Save a reusable Reference Image / Character to team cloud library
+      // Save reusable Reference Image / Character
       if (body.action === "save_ref") {
         const id = `ref_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         const record = {
@@ -133,7 +133,7 @@ export default async (req) => {
         return Response.json({ saved: true, ref: record });
       }
 
-      // 1. Poll Wizzx Task Status (For Video Studio)
+      // 1. Poll Wizzx Task Status (Video Studio)
       if (body.action === "poll") {
         let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
         rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
@@ -214,7 +214,6 @@ export default async (req) => {
         const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
         const hasRef = singleRef.length > 0;
 
-        // Convert Base64 dataUrl into a real public https:// URL for Wizzx Seedance 2.0 Mini
         let publicImageUrls = [];
         if (hasRef) {
           const rawImg = singleRef[0];
@@ -266,7 +265,7 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (GPT Image 2.5 Sunburst profile)
+        // IMAGE STUDIO -> Official OpenAI API (Default: gpt-image-2.6, selectable 2.6 or 2.5)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -277,7 +276,7 @@ export default async (req) => {
 
         const imageRefs = refs.slice(0, 16);
         const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
-        const openaiModel = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5";
+        const requestedModel = body.imageModel === "gpt-image-2.5" ? "gpt-image-2.5" : "gpt-image-2.6";
 
         let finalPrompt = body.prompt;
         if (body.strictPrompt !== false) {
@@ -287,7 +286,7 @@ export default async (req) => {
         let openaiData;
         if (imageRefs.length > 0) {
           const formData = new FormData();
-          formData.append("model", openaiModel);
+          formData.append("model", requestedModel);
           formData.append("prompt", finalPrompt);
           formData.append("n", String(batchCount));
           formData.append("size", "1024x1536");
@@ -310,7 +309,7 @@ export default async (req) => {
 
           if (!oaiRes.ok) {
             return Response.json(
-              { error: openaiData.error?.message || "OpenAI Image Edit failed", raw: openaiData },
+              { error: openaiData.error?.message || `OpenAI ${requestedModel} Edit failed`, raw: openaiData },
               { status: oaiRes.status }
             );
           }
@@ -322,7 +321,7 @@ export default async (req) => {
               Authorization: `Bearer ${openaiKey}`
             },
             body: JSON.stringify({
-              model: openaiModel,
+              model: requestedModel,
               prompt: finalPrompt,
               n: batchCount,
               size: "1024x1536",
@@ -333,7 +332,7 @@ export default async (req) => {
 
           if (!oaiRes.ok) {
             return Response.json(
-              { error: openaiData.error?.message || "OpenAI Image Generation failed", raw: openaiData },
+              { error: openaiData.error?.message || `OpenAI ${requestedModel} Generation failed`, raw: openaiData },
               { status: oaiRes.status }
             );
           }
@@ -355,8 +354,8 @@ export default async (req) => {
             type: "image",
             url: mediaUrl,
             prompt: body.prompt,
-            model: "gpt-image-2.5-sunburst",
-            meta: `9:16 • OpenAI Sunburst${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
+            model: requestedModel,
+            meta: `9:16 • ${requestedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
             referenceImages: imageRefs,
             createdAt: Date.now()
           };

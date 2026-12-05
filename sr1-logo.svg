@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" rx="36" fill="#2d2d2d"/>
+  <!-- Isometric dot grid on left wall -->
+  <g fill="#c6ff42">
+    <circle cx="38" cy="58" r="2.6"/><circle cx="48" cy="53" r="2.6"/><circle cx="58" cy="48" r="2.6"/><circle cx="68" cy="43" r="2.6"/><circle cx="78" cy="38" r="2.6"/><circle cx="88" cy="33" r="2.6"/>
+    <circle cx="38" cy="68" r="2.6"/><circle cx="48" cy="63" r="2.6"/><circle cx="58" cy="58" r="2.6"/><circle cx="68" cy="53" r="2.6"/><circle cx="78" cy="48" r="2.6"/><circle cx="88" cy="43" r="2.6"/>
+    <circle cx="38" cy="78" r="2.6"/><circle cx="48" cy="73" r="2.6"/><circle cx="58" cy="68" r="2.6"/><circle cx="68" cy="63" r="2.6"/><circle cx="78" cy="58" r="2.6"/><circle cx="88" cy="53" r="2.6"/>
+    <circle cx="38" cy="88" r="2.6"/><circle cx="48" cy="83" r="2.6"/><circle cx="58" cy="78" r="2.6"/><circle cx="68" cy="73" r="2.6"/><circle cx="78" cy="68" r="2.6"/><circle cx="88" cy="63" r="2.6"/>
+    <circle cx="38" cy="98" r="2.6"/><circle cx="48" cy="93" r="2.6"/><circle cx="58" cy="88" r="2.6"/><circle cx="68" cy="83" r="2.6"/><circle cx="78" cy="78" r="2.6"/><circle cx="88" cy="73" r="2.6"/>
+    <circle cx="38" cy="108" r="2.6"/><circle cx="48" cy="103" r="2.6"/><circle cx="58" cy="98" r="2.6"/><circle cx="68" cy="93" r="2.6"/><circle cx="78" cy="88" r="2.6"/><circle cx="88" cy="83" r="2.6"/>
+    <circle cx="38" cy="118" r="2.6"/><circle cx="48" cy="113" r="2.6"/><circle cx="58" cy="108" r="2.6"/><circle cx="68" cy="103" r="2.6"/><circle cx="78" cy="98" r="2.6"/><circle cx="88" cy="93" r="2.6"/>
+    <circle cx="38" cy="128" r="2.6"/><circle cx="48" cy="123" r="2.6"/><circle cx="58" cy="118" r="2.6"/><circle cx="68" cy="113" r="2.6"/><circle cx="78" cy="108" r="2.6"/><circle cx="88" cy="103" r="2.6"/>
+  </g>
+  <!-- Isometric floor diamond -->
+  <polygon points="36,136 96,108 156,136 96,164" fill="#c6ff42"/>
+  <!-- 3D Isometric SR1 lettering -->
+  <g transform="translate(94, 48) skewY(24)">
+    <rect x="0" y="0" width="22" height="36" rx="3" fill="#c6ff42"/>
+    <path d="M17,7 H5 V16 H17 V29 H5" fill="none" stroke="#2d2d2d" stroke-width="4.2" stroke-linecap="square"/>
+    <rect x="25" y="0" width="22" height="36" rx="3" fill="#c6ff42"/>
+    <path d="M30,29 V7 H41 V17 H30 M37,17 L42,29" fill="none" stroke="#2d2d2d" stroke-width="4.2" stroke-linecap="square"/>
+    <rect x="50" y="0" width="16" height="36" rx="3" fill="#c6ff42"/>
+    <path d="M58,7 V29" fill="none" stroke="#2d2d2d" stroke-width="4.5" stroke-linecap="square"/>
+  </g>
+</svg>
