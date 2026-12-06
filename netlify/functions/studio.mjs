@@ -183,27 +183,39 @@ export default async (req) => {
       return Response.json({ dataUrl: null });
     }
 
+    // Return full reference items (id, name, dataUrl) in exact serial order for Reuse Prompt!
     if (type === "item_refs") {
       const itemId = url.searchParams.get("id");
-      if (!itemId) return Response.json({ referenceImages: [] });
+      if (!itemId) return Response.json({ refs: [], referenceImages: [] });
       const record = await store.get(itemId, { type: "json" });
-      if (!record) return Response.json({ referenceImages: [] });
+      if (!record) return Response.json({ refs: [], referenceImages: [] });
 
-      let resolvedRefs = [];
+      let resolvedEntries = [];
       if (Array.isArray(record.referenceIds) && record.referenceIds.length > 0) {
         const loaded = await Promise.all(
-          record.referenceIds.map(async (rid) => {
+          record.referenceIds.map(async (rid, idx) => {
+            if (!rid) return null;
             const r = await refStore.get(rid, { type: "json" });
-            if (r?.dataUrl) return r.dataUrl;
+            if (r?.dataUrl) {
+              return { id: rid, name: r.name || `Reference #${idx + 1}`, dataUrl: r.dataUrl };
+            }
             const b = await binaryStore.get(rid, { type: "json" });
-            return b?.dataUrl || null;
+            if (b?.dataUrl) {
+              return { id: rid, name: `Generated #${idx + 1}`, dataUrl: b.dataUrl };
+            }
+            return null;
           })
         );
-        resolvedRefs = loaded.filter(Boolean);
+        resolvedEntries = loaded.filter(Boolean);
       } else if (Array.isArray(record.referenceImages)) {
-        resolvedRefs = record.referenceImages;
+        resolvedEntries = record.referenceImages
+          .filter(Boolean)
+          .map((dataUrl, idx) => ({ id: `reused_${Date.now()}_${idx}`, name: `Reference #${idx + 1}`, dataUrl }));
       }
-      return Response.json({ referenceImages: resolvedRefs });
+      return Response.json({
+        refs: resolvedEntries,
+        referenceImages: resolvedEntries.map((x) => x.dataUrl)
+      });
     }
 
     if (type === "refs") {
@@ -441,14 +453,15 @@ export default async (req) => {
           const fallbackName = (clientRefNames[i] || `Character #${i + 1}`).trim();
 
           if (item && (item.startsWith("data:") || item.startsWith("http"))) {
-            resolved.push({ dataUrl: item, name: fallbackName, index: i + 1 });
+            resolved.push({ dataUrl: item, name: fallbackName, index: i + 1, id: rid || "" });
           } else if (rid) {
             const r = await refStore.get(rid, { type: "json" });
             if (r?.dataUrl) {
               resolved.push({
                 dataUrl: r.dataUrl,
                 name: (r.name || fallbackName).trim(),
-                index: i + 1
+                index: i + 1,
+                id: rid
               });
               continue;
             }
@@ -457,7 +470,8 @@ export default async (req) => {
               resolved.push({
                 dataUrl: b.dataUrl,
                 name: fallbackName,
-                index: i + 1
+                index: i + 1,
+                id: rid
               });
             }
           }
@@ -533,7 +547,8 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Imagen Art Style Interleaved Reference Ordering via OpenAI Responses API (with automatic Images API fallback)
+        // IMAGE STUDIO -> Imagen Art Style Interleaved Reference Ordering via OpenAI Responses API
+        // NOTE: Do NOT pass 'input_fidelity' because 'gpt-image-2.5-sunburst' rejects it!
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -564,18 +579,18 @@ export default async (req) => {
             const mappingLines = refEntries
               .map(
                 (entry) =>
-                  `• ${ordLabel(entry.index)} image (Reference Image #${entry.index}) = "${entry.name}". When the prompt mentions "${entry.name}" or "${ordLabel(entry.index)} image character", render the exact character, face, species, crown/accessories, and outfit shown in Reference Image #${entry.index}.`
+                  `• ${ordLabel(entry.index)} image (Reference Image #${entry.index}) = "${entry.name}". Render the exact character, face, species, crown/accessories, and outfit from Reference Image #${entry.index} wherever the prompt says "${ordLabel(entry.index)} image character" or "${entry.name}".`
               )
               .join("\n");
 
-            finalPrompt = `${body.prompt}\n\n[STRICT REFERENCE BINDING — IMAGEN ART SERIAL ORDER]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role. Never replace or swap them with generic background characters.`;
+            finalPrompt = `${body.prompt}\n\n[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role, distinct from background extras.`;
           }
 
           if (body.strictPrompt !== false) {
             finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
-          // Helper: Interleaved Responses API call (sends "Reference Image 1 (1st image character):" right BEFORE image 1, etc. — exact Imagen Art binding!)
+          // Helper 1: Interleaved Responses API call (without unsupported input_fidelity parameter)
           async function generateOneViaResponsesApi() {
             const contentBlocks = [];
             for (const entry of refEntries) {
@@ -613,8 +628,7 @@ export default async (req) => {
                     type: "image_generation",
                     model: resolvedModel,
                     size: lockedSize,
-                    quality: lockedQuality,
-                    ...(refEntries.length > 0 ? { input_fidelity: "high" } : {})
+                    quality: lockedQuality
                   }
                 ],
                 tool_choice: { type: "image_generation" }
@@ -634,7 +648,7 @@ export default async (req) => {
             return `data:image/png;base64,${imgCall.result}`;
           }
 
-          // Fallback: Standard Images API with input_fidelity="high"
+          // Helper 2: Fallback Images API (also without unsupported input_fidelity parameter)
           async function generateBatchViaImagesApi() {
             let openaiData;
             if (refEntries.length > 0) {
@@ -644,7 +658,6 @@ export default async (req) => {
               formData.append("n", String(batchCount));
               formData.append("size", lockedSize);
               formData.append("quality", lockedQuality);
-              formData.append("input_fidelity", "high");
 
               refEntries.forEach((entry) => {
                 const { blob, filename } = dataUrlToBlob(entry.dataUrl);
@@ -693,7 +706,6 @@ export default async (req) => {
           let generatedDataUrls = [];
           if (refEntries.length > 0) {
             try {
-              // Use Imagen Art interleaved image+text binding when reference images are present
               generatedDataUrls = await Promise.all(
                 Array.from({ length: batchCount }, () => generateOneViaResponsesApi())
               );
@@ -709,6 +721,23 @@ export default async (req) => {
             const errMsg = "OpenAI থেকে কোনো ইমেজ পাওয়া যায়নি।";
             await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
             return Response.json({ error: errMsg }, { status: 500 });
+          }
+
+          // Persist every resolved reference image so "Reuse Prompt" ALWAYS restores all 1..N images in exact serial order!
+          const persistedRefIds = [];
+          for (const entry of refEntries) {
+            if (entry.id && (entry.id.startsWith("ref_") || entry.id.startsWith("media_"))) {
+              persistedRefIds.push(entry.id);
+            } else {
+              const newRefId = `ref_${Date.now()}_${entry.index}_${Math.random().toString(36).slice(2, 6)}`;
+              await refStore.setJSON(newRefId, {
+                id: newRefId,
+                name: entry.name || `Reference #${entry.index}`,
+                dataUrl: entry.dataUrl,
+                createdAt: Date.now()
+              });
+              persistedRefIds.push(newRefId);
+            }
           }
 
           const savedRecords = [];
@@ -730,7 +759,7 @@ export default async (req) => {
               prompt: body.prompt,
               model: resolvedModel,
               meta: `9:16 • 1K • Low • ${resolvedModel}${refEntries.length ? " • " + refEntries.length + " Refs" : ""}`,
-              referenceIds: refIds.slice(0, 16),
+              referenceIds: persistedRefIds.slice(0, 16),
               createdAt: Date.now()
             };
             await store.setJSON(id, record);

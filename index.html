@@ -945,14 +945,23 @@
             headers: { "x-studio-pin": activePin }
           });
           const data = await res.json();
-          const savedRefs = Array.isArray(data.referenceImages) ? data.referenceImages : [];
           const maxAllowed = getMaxRefs(targetMode);
-          modeState[targetMode].referenceImages = savedRefs.slice(0, maxAllowed).map((dataUrl, idx) => ({
-            id: `reused_${Date.now()}_${idx}`,
-            name: `Reference #${idx + 1}`,
-            dataUrl,
-            thumbUrl: dataUrl
-          }));
+          if (Array.isArray(data.refs) && data.refs.length > 0) {
+            modeState[targetMode].referenceImages = data.refs.slice(0, maxAllowed).map((r, idx) => ({
+              id: r.id || `reused_${Date.now()}_${idx}`,
+              name: r.name || `Reference #${idx + 1}`,
+              dataUrl: r.dataUrl,
+              thumbUrl: r.dataUrl
+            }));
+          } else {
+            const savedRefs = Array.isArray(data.referenceImages) ? data.referenceImages : [];
+            modeState[targetMode].referenceImages = savedRefs.slice(0, maxAllowed).map((dataUrl, idx) => ({
+              id: `reused_${Date.now()}_${idx}`,
+              name: `Reference #${idx + 1}`,
+              dataUrl,
+              thumbUrl: dataUrl
+            }));
+          }
           renderRefGrid();
         } catch (e) {
           console.error(e);
@@ -1024,7 +1033,7 @@
       const activeRefNames = selectedRefs.map((r, idx) => r.name || `Character #${idx + 1}`);
       const activeRefUrls = selectedRefs.map((r) => {
         const rid = String(r.id || "");
-        const isCloudSaved = rid.startsWith("ref_") || rid.startsWith("media_") || rid.startsWith("legacy_ref_");
+        const isCloudSaved = rid.startsWith("ref_") || rid.startsWith("media_");
         return isCloudSaved ? "" : (r.dataUrl || "");
       });
 
