@@ -12,6 +12,14 @@ function parseDataUrl(dataUrl) {
   return { mimeType, buffer, ext };
 }
 
+function dataUrlToBlob(dataUrl) {
+  const { mimeType, buffer, ext } = parseDataUrl(dataUrl);
+  return {
+    blob: new Blob([buffer], { type: mimeType }),
+    filename: `ref.${ext}`
+  };
+}
+
 async function safeParseJson(res, providerName = "Server") {
   const rawText = await res.text();
   try {
@@ -34,6 +42,7 @@ export default async (req) => {
   const binaryStore = getStore("sr1-media-studio-binary");
   const refStore = getStore("sr1-media-studio-refs");
   const publicTempStore = getStore("sr1-media-studio-public-refs");
+  const imageJobsStore = getStore("sr1-media-studio-img-jobs");
 
   // 1. Fast Binary Media Endpoint
   if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
@@ -87,7 +96,7 @@ export default async (req) => {
     }
   }
 
-  // 2. Public HTTPS Image Bridge for Wizzx.ai (Serves up to 16 reference images via https:// URLs)
+  // 2. Public HTTPS Image Bridge for Wizzx.ai Video API
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -132,6 +141,33 @@ export default async (req) => {
   // GET Endpoints
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
+
+    // Poll Background OpenAI Image Job Status
+    if (type === "image_job_status") {
+      const jobId = url.searchParams.get("job_id");
+      if (!jobId) return Response.json({ status: "failed", error: "Missing job_id" }, { status: 400 });
+
+      const job = await imageJobsStore.get(jobId, { type: "json" });
+      if (!job) {
+        return Response.json({ status: "processing" });
+      }
+      if (job.status === "completed") {
+        const hydrated = await Promise.all(
+          (job.records || []).map(async (rec) => {
+            const bin = await binaryStore.get(rec.id, { type: "json" });
+            return {
+              ...rec,
+              url: bin?.dataUrl || rec.url
+            };
+          })
+        );
+        return Response.json({ status: "completed", records: hydrated });
+      }
+      if (job.status === "failed") {
+        return Response.json({ status: "failed", error: job.error || "Image generation failed" }, { status: 400 });
+      }
+      return Response.json({ status: "processing" });
+    }
 
     if (type === "media_data") {
       const mediaId = url.searchParams.get("id");
@@ -329,22 +365,15 @@ export default async (req) => {
         });
       }
 
-      // 1. Poll Wizzx.ai Task Status (Uses WIZZX_IMAGE_API_KEY for Image Studio, WIZZX_API_KEY for Video Studio)
+      // 1. Poll Wizzx.ai Video Task Status (Video Studio uses WIZZX_API_KEY)
       if (body.action === "poll") {
         let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
         rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
-        const isImagePoll = body.mode === "image";
-        const wizzxKey = isImagePoll
-          ? (process.env.WIZZX_IMAGE_API_KEY || process.env.WIZZX_API_KEY)
-          : process.env.WIZZX_API_KEY;
+        const wizzxKey = process.env.WIZZX_API_KEY;
 
         if (!wizzxKey) {
           return Response.json(
-            {
-              error: isImagePoll
-                ? "Netlify-তে WIZZX_IMAGE_API_KEY সেট করা নেই। Environment Variables-এ WIZZX_IMAGE_API_KEY যোগ করুন।"
-                : "Netlify-তে WIZZX_API_KEY সেট করা নেই।"
-            },
+            { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
             { status: 400 }
           );
         }
@@ -369,7 +398,7 @@ export default async (req) => {
         }
 
         const resultUrls = Array.isArray(taskInfo.result_urls) ? taskInfo.result_urls : [];
-        const singleUrl = taskInfo.url || taskInfo.video_url || taskInfo.image_url || taskInfo.output?.url;
+        const singleUrl = taskInfo.url || taskInfo.video_url || taskInfo.output?.url;
         const finalUrls = resultUrls.length > 0 ? resultUrls : singleUrl ? [singleUrl] : [];
 
         if (status === "SUCCEEDED" || finalUrls.length > 0) {
@@ -396,48 +425,36 @@ export default async (req) => {
         return Response.json({ status: status || "PROCESSING", raw: pollData });
       }
 
-      // 2. Submit New Job (100% Wizzx.ai for both Image & Video)
+      // 2. Submit New Job
       const isVideo = body.mode === "video";
       const rawRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
       const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
 
-      async function resolveAllRefPublicUrls(limit) {
-        const publicUrls = [];
-        const totalSlots = Math.min(Math.max(rawRefs.length, refIds.length), limit);
-        for (let i = 0; i < totalSlots; i++) {
-          let dataOrHttp = "";
+      async function resolveAllRefDataUrls(limit) {
+        const resolved = [];
+        for (let i = 0; i < Math.min(Math.max(rawRefs.length, refIds.length), limit); i++) {
           const item = rawRefs[i];
           if (item && (item.startsWith("data:") || item.startsWith("http"))) {
-            dataOrHttp = item;
+            resolved.push(item);
           } else if (refIds[i]) {
             const r = await refStore.get(refIds[i], { type: "json" });
             if (r?.dataUrl) {
-              dataOrHttp = r.dataUrl;
-            } else {
-              const b = await binaryStore.get(refIds[i], { type: "json" });
-              if (b?.dataUrl) dataOrHttp = b.dataUrl;
+              resolved.push(r.dataUrl);
+              continue;
             }
-          }
-          if (!dataOrHttp) continue;
-
-          if (dataOrHttp.startsWith("http://") || dataOrHttp.startsWith("https://")) {
-            publicUrls.push(dataOrHttp);
-          } else {
-            const { ext } = parseDataUrl(dataOrHttp);
-            const tempId = `pubref_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 8)}`;
-            await publicTempStore.setJSON(tempId, { dataUrl: dataOrHttp, createdAt: Date.now() });
-            publicUrls.push(`${url.origin}/.netlify/functions/studio/img/${tempId}.${ext}`);
+            const b = await binaryStore.get(refIds[i], { type: "json" });
+            if (b?.dataUrl) resolved.push(b.dataUrl);
           }
         }
-        return publicUrls;
+        return resolved;
       }
-
-      let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
-      rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
 
       if (isVideo) {
         // VIDEO STUDIO -> Wizzx.ai Seedance 2.0 Mini (uses WIZZX_API_KEY)
+        let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+        rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
         const wizzxKey = process.env.WIZZX_API_KEY;
+
         if (!wizzxKey) {
           return Response.json(
             { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
@@ -445,8 +462,21 @@ export default async (req) => {
           );
         }
 
-        const publicImageUrls = await resolveAllRefPublicUrls(1);
-        const hasRef = publicImageUrls.length > 0;
+        const singleRefList = await resolveAllRefDataUrls(1);
+        const hasRef = singleRefList.length > 0;
+        let publicImageUrls = [];
+        if (hasRef) {
+          const rawImg = singleRefList[0];
+          if (rawImg.startsWith("http://") || rawImg.startsWith("https://")) {
+            publicImageUrls = [rawImg];
+          } else {
+            const { ext } = parseDataUrl(rawImg);
+            const tempId = `vidref_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            await publicTempStore.setJSON(tempId, { dataUrl: rawImg, createdAt: Date.now() });
+            publicImageUrls = [`${url.origin}/.netlify/functions/studio/img/${tempId}.${ext}`];
+          }
+        }
+
         const resolution = body.resolution === "720p" ? "720p" : "480p";
         const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
 
@@ -487,59 +517,134 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Wizzx.ai GPT Image 2.6 Sunburst (uses dedicated WIZZX_IMAGE_API_KEY)
-        const wizzxImageKey = process.env.WIZZX_IMAGE_API_KEY || process.env.WIZZX_API_KEY;
-        if (!wizzxImageKey) {
+        // IMAGE STUDIO -> Official OpenAI API (uses OPENAI_API_KEY)
+        // Locked strictly to: gpt-image-2.5-sunburst | 1K (1024x1536 for 9:16) | low quality
+        const openaiKey = process.env.OPENAI_API_KEY;
+        if (!openaiKey) {
           return Response.json(
-            { error: "Netlify-তে WIZZX_IMAGE_API_KEY সেট করা নেই। Environment Variables-এ WIZZX_IMAGE_API_KEY যোগ করুন।" },
+            { error: "Netlify-তে OPENAI_API_KEY সেট করা নেই। Environment Variables-এ OPENAI_API_KEY যোগ করুন।" },
             { status: 400 }
           );
         }
 
-        const publicImageUrls = await resolveAllRefPublicUrls(16);
-        const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
+        const jobId = body.clientJobId || `imgjob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        await imageJobsStore.setJSON(jobId, { status: "processing", createdAt: Date.now() });
 
-        let finalPrompt = body.prompt;
-        if (body.strictPrompt !== false) {
-          finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
-        }
+        try {
+          const imageRefs = await resolveAllRefDataUrls(16);
+          const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
+          const resolvedModel = "gpt-image-2.5-sunburst";
+          const lockedSize = "1024x1536";
+          const lockedQuality = "low";
 
-        const submitPromises = Array.from({ length: batchCount }, async () => {
-          const wizzxPayload = {
-            prompt: finalPrompt,
-            version: "sunburst",
-            aspect_ratio: "9:16",
-            resolution: "1K",
-            quality: "medium",
-            ...(publicImageUrls.length > 0 ? { image_urls: publicImageUrls } : {})
-          };
-
-          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/gpt-image-2.6`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${wizzxImageKey}`
-            },
-            body: JSON.stringify(wizzxPayload)
-          });
-          const data = await safeParseJson(apiRes, "Wizzx Image API");
-
-          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
-            throw new Error(data.message || data.error?.message || "Wizzx Image submission failed");
+          let finalPrompt = body.prompt;
+          if (body.strictPrompt !== false) {
+            finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
           }
 
-          const tid = data.data?.task_id || data.task_id;
-          if (!tid) throw new Error("Wizzx Image Task ID পাওয়া যায়নি");
-          return tid;
-        });
+          let openaiData;
+          if (imageRefs.length > 0) {
+            const formData = new FormData();
+            formData.append("model", resolvedModel);
+            formData.append("prompt", finalPrompt);
+            formData.append("n", String(batchCount));
+            formData.append("size", lockedSize);
+            formData.append("quality", lockedQuality);
 
-        const taskIds = await Promise.all(submitPromises);
+            imageRefs.forEach((dataUrl, idx) => {
+              const { blob, filename } = dataUrlToBlob(dataUrl);
+              formData.append("image[]", blob, `ref_${idx + 1}_${filename}`);
+            });
 
-        return Response.json({
-          status: "processing",
-          taskIds,
-          meta: `9:16 • 1K • Medium • gpt-image-2.6-sunburst${publicImageUrls.length ? " • " + publicImageUrls.length + " Refs" : ""}`
-        });
+            const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${openaiKey}`
+              },
+              body: formData
+            });
+            openaiData = await safeParseJson(oaiRes, "OpenAI Image Edit");
+
+            if (!oaiRes.ok) {
+              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`;
+              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
+              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
+            }
+          } else {
+            const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${openaiKey}`
+              },
+              body: JSON.stringify({
+                model: resolvedModel,
+                prompt: finalPrompt,
+                n: batchCount,
+                size: lockedSize,
+                quality: lockedQuality
+              })
+            });
+            openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
+
+            if (!oaiRes.ok) {
+              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`;
+              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
+              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
+            }
+          }
+
+          const imagesList = Array.isArray(openaiData.data) ? openaiData.data : [];
+          if (imagesList.length === 0) {
+            const errMsg = "OpenAI থেকে কোনো ইমেজ পাওয়া যায়নি।";
+            await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
+            return Response.json({ error: errMsg }, { status: 500 });
+          }
+
+          const savedRecords = [];
+          const lightweightRecords = [];
+          for (const item of imagesList) {
+            const rawDataUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
+            if (!rawDataUrl) continue;
+
+            const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const lightweightUrl = rawDataUrl.startsWith("data:")
+              ? `/.netlify/functions/studio/media/${id}.png`
+              : rawDataUrl;
+
+            if (rawDataUrl.startsWith("data:")) {
+              await binaryStore.setJSON(id, { dataUrl: rawDataUrl });
+            }
+
+            const record = {
+              id,
+              type: "image",
+              url: lightweightUrl,
+              prompt: body.prompt,
+              model: resolvedModel,
+              meta: `9:16 • 1K • Low • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
+              referenceIds: refIds.slice(0, 16),
+              createdAt: Date.now()
+            };
+            await store.setJSON(id, record);
+            lightweightRecords.push(record);
+            savedRecords.push({
+              ...record,
+              url: rawDataUrl
+            });
+          }
+
+          await imageJobsStore.setJSON(jobId, {
+            status: "completed",
+            records: lightweightRecords,
+            completedAt: Date.now()
+          });
+
+          return Response.json({ status: "completed", jobId, records: savedRecords });
+        } catch (innerErr) {
+          await imageJobsStore.setJSON(jobId, { status: "failed", error: innerErr.message });
+          throw innerErr;
+        }
       }
     } catch (err) {
       return Response.json({ error: err.message }, { status: 500 });

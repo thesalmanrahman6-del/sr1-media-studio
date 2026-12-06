@@ -24,6 +24,14 @@
     .shimmer-bar {
       animation: shimmerSweep 1.6s infinite linear;
     }
+    /* Prevent native fullscreen video from stretching into 16:9 */
+    video:fullscreen,
+    video:-webkit-full-screen {
+      object-fit: contain !important;
+      background-color: #000000 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+    }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden selection:bg-[#c6ff42] selection:text-[#181818]">
@@ -48,6 +56,34 @@
         </button>
       </div>
     </div>
+  </div>
+
+  <!-- Fullscreen Lightbox Preview Modal (Preserves exact 9:16 aspect ratio without stretching!) -->
+  <div id="previewModal" onclick="if(event.target===this) closePreviewModal()"
+    class="hidden fixed inset-0 z-50 bg-black/92 backdrop-blur-xl flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl flex items-center justify-between mb-3 px-1">
+      <div class="flex items-center gap-2">
+        <span id="previewTypeBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/45 text-[#c6ff42]">
+          🖼️ 9:16 Preview
+        </span>
+        <span id="previewMetaText" class="text-[11px] font-mono text-zinc-400 hidden sm:inline"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="previewDownloadBtn" href="#" download="sr1_media.png" target="_blank"
+          class="text-xs font-extrabold px-4 py-1.5 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition">
+          Download
+        </a>
+        <button type="button" onclick="closePreviewModal()"
+          class="w-9 h-9 rounded-xl bg-zinc-900 hover:bg-rose-600 border border-zinc-700 text-white text-sm font-bold flex items-center justify-center transition cursor-pointer"
+          title="Close Preview (Esc)">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <div id="previewMediaContainer" class="flex-1 w-full flex items-center justify-center overflow-hidden my-1"></div>
+
+    <p id="previewPromptText" class="max-w-2xl text-center text-xs text-zinc-300 mt-3 line-clamp-2 px-4"></p>
   </div>
 
   <!-- Side Drawer: Uploaded Reference Image & Characters -->
@@ -107,7 +143,7 @@
         <h1 class="font-extrabold text-sm tracking-tight bg-gradient-to-r from-[#c6ff42] via-white to-[#a3e635] bg-clip-text text-transparent">
           SR1 Media Studio
         </h1>
-        <p class="text-[9px] text-[#c6ff42]/85 font-semibold tracking-wider">WIZZX IMAGE • WIZZX VIDEO</p>
+        <p class="text-[9px] text-[#c6ff42]/85 font-semibold tracking-wider">OPENAI IMAGE • WIZZX VIDEO</p>
       </div>
     </div>
 
@@ -144,7 +180,7 @@
             <h2 id="galleryHeading" class="text-base font-bold text-white flex items-center gap-2">
               <span>🖼️ Image Studio Gallery</span>
             </h2>
-            <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing only generated 9:16 images (Wizzx.ai)</p>
+            <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing only generated 9:16 images (OpenAI Direct)</p>
           </div>
           <div class="flex items-center gap-2">
             <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1e2217] border border-[#c6ff42]/35 text-[#c6ff42]">
@@ -177,13 +213,13 @@
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/40 text-[#c6ff42]">
-              🔒 gpt-image-2.6-sunburst
+              🔒 gpt-image-2.5-sunburst
             </span>
             <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
               🔒 9:16
             </span>
             <span id="lockedImageSpecBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#1a1f13] border border-[#c6ff42]/30 text-[#c6ff42]">
-              🔒 1K • Medium
+              🔒 1K • Low
             </span>
             <span id="selectedRefCountPill" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400">
               📌 0 / 16 Selected
@@ -249,13 +285,13 @@
             </button>
           </div>
 
-          <!-- Image Controls (Locked: gpt-image-2.6-sunburst | 1K | Low Quality) -->
+          <!-- Image Controls (Locked: gpt-image-2.5-sunburst | 1K | Low Quality) -->
           <div id="imageControls" class="flex items-center gap-2 flex-wrap">
             <span class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]" title="Locked Resolution: 1K">
               🔒 1K
             </span>
-            <span class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]" title="Locked Quality: Medium">
-              🔒 Quality: Medium
+            <span class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]" title="Locked Quality: Low">
+              🔒 Quality: Low
             </span>
 
             <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#1f2318] border border-[#c6ff42]/30 text-[11px] text-zinc-200 cursor-pointer">
@@ -474,25 +510,6 @@
       document.getElementById("pinGate").classList.remove("hidden");
     }
 
-    function onVideoModelChange() {
-      const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-2.0-mini";
-      const slider = document.getElementById("durSlider");
-      if (slider) {
-        slider.max = vidModel === "seedance-1.5-pro" ? "12" : "15";
-        if (Number(slider.value) > Number(slider.max)) {
-          slider.value = slider.max;
-          document.getElementById("durValue").textContent = slider.value + "s";
-        }
-      }
-      if (currentMode === "video") {
-        document.getElementById("lockedModelBadge").textContent = `🔒 ${vidModel}`;
-        document.getElementById("gallerySub").textContent =
-          vidModel === "seedance-1.5-pro"
-            ? "Showing only generated 9:16 videos (WaveSpeed Seedance 1.5 Pro)"
-            : "Showing only generated 9:16 videos (Wizzx Seedance 2.0 Mini)";
-      }
-    }
-
     function switchMode(mode) {
       syncCurrentPromptToState();
 
@@ -508,7 +525,7 @@
 
       document.getElementById("lockedModelBadge").textContent = isVid
         ? "🔒 seedance-2.0-mini"
-        : "🔒 gpt-image-2.6-sunburst";
+        : "🔒 gpt-image-2.5-sunburst";
       const imgSpecBadge = document.getElementById("lockedImageSpecBadge");
       if (imgSpecBadge) imgSpecBadge.classList.toggle("hidden", isVid);
 
@@ -525,17 +542,10 @@
         : "<span>🖼️ Image Studio Gallery</span>";
       document.getElementById("gallerySub").textContent = isVid
         ? "Showing only generated 9:16 videos (Wizzx.ai)"
-        : "Showing only generated 9:16 images (Wizzx.ai)";
+        : "Showing only generated 9:16 images (OpenAI Direct)";
 
       updateStatusUI();
       renderFilteredGallery();
-    }
-
-    function updateImageModelBadge() {
-      if (currentMode === "image") {
-        const imgModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
-        document.getElementById("lockedModelBadge").textContent = `🔒 ${imgModel}`;
-      }
     }
 
     function setCount(val) {
@@ -861,7 +871,6 @@
         .join("");
     }
 
-    // Use ONLY the generated image itself as a Reference Image in the active studio (without overwriting prompt)
     async function useGeneratedAsRef(id) {
       const item = allItemsCache.find((x) => String(x.id) === String(id));
       if (!item) return;
@@ -889,14 +898,12 @@
       modeState[targetMode].referenceImages.push(entry);
       renderRefGrid();
 
-      // Highlight the reference strip briefly so user sees it added
       const refGridEl = document.getElementById("refGrid");
       if (refGridEl) {
         refGridEl.classList.add("ring-2", "ring-[#c6ff42]", "rounded-xl");
         setTimeout(() => refGridEl.classList.remove("ring-2", "ring-[#c6ff42]", "rounded-xl"), 900);
       }
 
-      // Resolve full dataUrl in background if not already inline
       if (!entry.dataUrl && activePin) {
         try {
           const res = await fetch(`/.netlify/functions/studio?type=media_data&id=${encodeURIComponent(entryId)}`, {
@@ -973,7 +980,6 @@
     }
 
     async function pollImageJobUntilDone(clientJobId) {
-      // Poll for up to 2.5 minutes while OpenAI finishes multi-character image rendering in background
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 2500));
         try {
@@ -1014,7 +1020,6 @@
       const strictPrompt = document.getElementById("strictPromptCheck")?.checked !== false;
       const selectedRefs = modeState[jobMode].referenceImages;
 
-      // Send ONLY lightweight IDs for already-saved cloud assets (prevents HTTP 413 Payload Too Large!)
       const activeRefIds = selectedRefs.map((r) => r.id || "");
       const activeRefUrls = selectedRefs.map((r) => {
         const rid = String(r.id || "");
@@ -1024,7 +1029,7 @@
 
       const batchCount = jobMode === "image" ? selectedCount : 1;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
-      const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
+      const imageModel = "gpt-image-2.5-sunburst";
       const videoModel = "seedance-2.0-mini";
       const resolutionVal = document.getElementById("resolutionSelect")?.value || "480p";
 
@@ -1065,8 +1070,6 @@
           body: JSON.stringify(payload)
         });
 
-        // If Netlify's 26-second edge gateway timed out (HTTP 502/504) while OpenAI is still generating,
-        // DO NOT throw an error! Seamlessly keep the loading card visible and poll the background job!
         if (jobMode === "image" && (res.status === 502 || res.status === 504)) {
           const records = await pollImageJobUntilDone(jobId);
           mergeNewRecordsToCache(records);
@@ -1150,7 +1153,7 @@
         try {
           data = JSON.parse(rawText);
         } catch {
-          continue; // Transient gateway hiccup during polling; retry next tick
+          continue;
         }
         if (!res.ok || data.status === "failed") {
           throw new Error(data.error || "Task failed on server.");
@@ -1211,7 +1214,6 @@
           throw new Error(data.error || "Failed to delete all items");
         }
 
-        // Purge from memory cache & browser localStorage immediately
         allItemsCache = allItemsCache.filter((x) => (x.type || "").toLowerCase() !== targetMode);
         modeTotals[targetMode] = 0;
         modeHasMore[targetMode] = false;
@@ -1384,21 +1386,26 @@
               item.type === "video"
                 ? `<video src="${item.url}" controls loop preload="metadata" playsinline class="w-full h-full object-cover"></video>`
                 : item.url && item.url.startsWith("data:")
-                ? `<img src="${item.url}" class="w-full h-full object-cover" />`
+                ? `<img src="${item.url}" onclick="openPreviewModal('${item.id}')" class="w-full h-full object-cover cursor-zoom-in" title="Click for Fullscreen 9:16 Preview" />`
                 : `
                   <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-200">
                     <div class="w-7 h-7 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
                     <span class="text-[10px] font-semibold text-[#c6ff42]">Loading...</span>
                   </div>
-                  <img src="${item.url}"
+                  <img src="${item.url}" onclick="openPreviewModal('${item.id}')"
                     onload="const el=document.getElementById('loader_${item.id}'); if(el) el.remove(); this.classList.remove('opacity-0');"
-                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class=\'text-[10px] text-rose-400\'>Preview unavailable</span>';"
-                    class="w-full h-full object-cover opacity-0 transition-opacity duration-300" />
+                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class='text-[10px] text-rose-400'>Preview unavailable</span>';"
+                    class="w-full h-full object-cover opacity-0 transition-opacity duration-300 cursor-zoom-in" title="Click for Fullscreen 9:16 Preview" />
                 `
             }
-            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/80 border border-[#c6ff42]/35 text-[#c6ff42] backdrop-blur">
+            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/80 border border-[#c6ff42]/35 text-[#c6ff42] backdrop-blur pointer-events-none">
               ${item.type === "video" ? "🎬 Video" : "🖼️ Image"}
             </span>
+            <button type="button" onclick="openPreviewModal('${item.id}')"
+              class="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-black/80 hover:bg-[#c6ff42] border border-[#c6ff42]/45 text-[#c6ff42] hover:text-[#181818] text-xs font-extrabold flex items-center justify-center backdrop-blur transition cursor-pointer"
+              title="Fullscreen 9:16 View">
+              ⛶
+            </button>
           </div>
           <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
             <p class="text-xs text-zinc-200 line-clamp-2" title="${item.prompt}">${item.prompt}</p>
@@ -1438,6 +1445,54 @@
 
       grid.innerHTML = [...skeletonCards, ...itemCards].join("");
     }
+
+    function openPreviewModal(id) {
+      const item = allItemsCache.find((x) => String(x.id) === String(id));
+      if (!item) return;
+
+      document.querySelectorAll("#galleryGrid video").forEach((v) => v.pause());
+
+      const modal = document.getElementById("previewModal");
+      const container = document.getElementById("previewMediaContainer");
+      const badge = document.getElementById("previewTypeBadge");
+      const metaEl = document.getElementById("previewMetaText");
+      const promptEl = document.getElementById("previewPromptText");
+      const dlBtn = document.getElementById("previewDownloadBtn");
+
+      const isVid = item.type === "video";
+      badge.textContent = isVid ? "🎬 9:16 Video Preview" : "🖼️ 9:16 Image Preview";
+      metaEl.textContent = item.meta || "9:16";
+      promptEl.textContent = item.prompt || "";
+      dlBtn.href = item.url;
+      dlBtn.download = `sr1_${item.id}.${isVid ? "mp4" : "png"}`;
+
+      if (isVid) {
+        container.innerHTML = `
+          <video src="${item.url}" controls autoplay loop playsinline
+            class="max-h-[78vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl"></video>
+        `;
+      } else {
+        container.innerHTML = `
+          <img src="${item.url}"
+            class="max-h-[80vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl" />
+        `;
+      }
+
+      modal.classList.remove("hidden");
+    }
+
+    function closePreviewModal() {
+      const modal = document.getElementById("previewModal");
+      const container = document.getElementById("previewMediaContainer");
+      if (container) container.innerHTML = "";
+      if (modal) modal.classList.add("hidden");
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closePreviewModal();
+      }
+    });
 
     if (activePin) verifyPin(activePin);
   </script>
