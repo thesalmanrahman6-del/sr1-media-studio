@@ -142,7 +142,6 @@ export default async (req) => {
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
 
-    // Fetch a single generated media's full dataUrl when "Use as Ref" is clicked
     if (type === "media_data") {
       const mediaId = url.searchParams.get("id");
       if (!mediaId) return Response.json({ error: "Missing id" }, { status: 400 });
@@ -264,18 +263,57 @@ export default async (req) => {
     }
   }
 
-  // DELETE: Delete generated media OR saved reference asset
+  // DELETE: Delete single item OR Delete ALL gallery items for a mode (and purge all Netlify Blobs storage!)
   if (req.method === "DELETE") {
-    const { id, target } = await req.json();
-    if (id) {
-      if (target === "ref") {
-        await refStore.delete(id);
-      } else {
-        await store.delete(id);
-        await binaryStore.delete(id).catch(() => {});
+    try {
+      const body = await req.json();
+      const { id, target, action, mode } = body;
+
+      // Delete ALL gallery items (for active mode "image" or "video", or all if unspecified)
+      if (action === "delete_all_gallery") {
+        const targetMode = mode ? String(mode).toLowerCase() : null;
+        const { blobs } = await store.list();
+        let deletedCount = 0;
+
+        await Promise.all(
+          blobs.map(async (b) => {
+            const item = await store.get(b.key, { type: "json" });
+            const itemType = (item?.type || "").toLowerCase();
+            if (!targetMode || itemType === targetMode) {
+              await store.delete(b.key);
+              await binaryStore.delete(b.key).catch(() => {});
+              deletedCount++;
+            }
+          })
+        );
+
+        // Also clean up any orphaned binary keys if deleting everything
+        if (!targetMode) {
+          const { blobs: binBlobs } = await binaryStore.list();
+          await Promise.all(binBlobs.map((b) => binaryStore.delete(b.key).catch(() => {})));
+        }
+
+        // Purge temporary public bridge refs as well so no leftover blobs remain
+        try {
+          const { blobs: tempBlobs } = await publicTempStore.list();
+          await Promise.all(tempBlobs.map((b) => publicTempStore.delete(b.key).catch(() => {})));
+        } catch {}
+
+        return Response.json({ deletedAll: true, deletedCount });
       }
+
+      if (id) {
+        if (target === "ref") {
+          await refStore.delete(id);
+        } else {
+          await store.delete(id);
+          await binaryStore.delete(id).catch(() => {});
+        }
+      }
+      return Response.json({ deleted: true });
+    } catch (err) {
+      return Response.json({ error: err.message }, { status: 500 });
     }
-    return Response.json({ deleted: true });
   }
 
   // POST: Save reference asset, Poll video task, or Submit generation
@@ -303,7 +341,7 @@ export default async (req) => {
         });
       }
 
-      // 1. Poll Video Task Status (Supports both Wizzx.ai for Seedance 2.0 Mini & WaveSpeed.ai for Seedance 1.5 Pro)
+      // 1. Poll Video Task Status
       if (body.action === "poll") {
         const provider = body.provider || (body.model === "seedance-1.5-pro" ? "wavespeed" : "wizzx");
 
@@ -357,7 +395,6 @@ export default async (req) => {
 
           return Response.json({ status: status || "processing", raw: pollData });
         } else {
-          // Wizzx.ai polling (seedance-2.0-mini)
           let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
           rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
           const wizzxKey = process.env.WIZZX_API_KEY;
@@ -442,7 +479,6 @@ export default async (req) => {
       }
 
       if (isVideo) {
-        // Default video model is now seedance-2.0-mini
         const videoModel = body.videoModel === "seedance-1.5-pro" ? "seedance-1.5-pro" : "seedance-2.0-mini";
         const resolution = body.resolution === "720p" ? "720p" : "480p";
         const singleRefList = await resolveAllRefDataUrls(1);
@@ -588,7 +624,9 @@ export default async (req) => {
 
         let finalPrompt = body.prompt;
         if (body.strictPrompt !== false) {
-          finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
+          finalPrompt = `${body.prompt}
+
+[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
         }
 
         let openaiData;

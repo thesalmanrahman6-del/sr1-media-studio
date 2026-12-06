@@ -146,8 +146,14 @@
             </h2>
             <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing only generated 9:16 images (OpenAI Direct)</p>
           </div>
-          <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1e2217] border border-[#c6ff42]/35 text-[#c6ff42]">
-            0 images
+          <div class="flex items-center gap-2">
+            <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1e2217] border border-[#c6ff42]/35 text-[#c6ff42]">
+              0 images
+            </div>
+            <button id="deleteAllBtn" type="button" onclick="deleteAllGallery()"
+              class="hidden text-xs font-bold px-3 py-1 rounded-full bg-rose-950/70 hover:bg-rose-600 border border-rose-500/40 text-rose-300 hover:text-white transition cursor-pointer">
+              🗑️ Delete All Gallery Images
+            </button>
           </div>
         </div>
 
@@ -1126,6 +1132,49 @@
       renderFilteredGallery();
     }
 
+    async function deleteAllGallery() {
+      const targetMode = currentMode;
+      const label = targetMode === "video" ? "videos" : "images";
+      if (!confirm(`Are you sure you want to permanently delete ALL ${label} from the gallery and Netlify Blobs storage? This cannot be undone.`)) {
+        return;
+      }
+
+      const btn = document.getElementById("deleteAllBtn");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Deleting All...";
+      }
+
+      try {
+        const res = await fetch("/.netlify/functions/studio", {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "x-studio-pin": activePin
+          },
+          body: JSON.stringify({ action: "delete_all_gallery", mode: targetMode })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Failed to delete all items");
+        }
+
+        // Purge from memory cache & browser localStorage immediately
+        allItemsCache = allItemsCache.filter((x) => (x.type || "").toLowerCase() !== targetMode);
+        modeTotals[targetMode] = 0;
+        modeHasMore[targetMode] = false;
+        persistToBrowserCache();
+        renderFilteredGallery();
+      } catch (err) {
+        alert("Error deleting gallery: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = targetMode === "video" ? "🗑️ Delete All Gallery Videos" : "🗑️ Delete All Gallery Images";
+        }
+      }
+    }
+
     async function loadGallery(forceRefresh = false) {
       if (!activePin) return;
       if (allItemsCache.length === 0) {
@@ -1208,6 +1257,12 @@
       const label = activeTabMode === "video" ? "videos" : "images";
       const totalCount = Math.max(modeTotals[activeTabMode] || 0, filtered.length);
       document.getElementById("itemCount").textContent = `${totalCount} ${label}`;
+
+      const delAllBtn = document.getElementById("deleteAllBtn");
+      if (delAllBtn) {
+        delAllBtn.textContent = activeTabMode === "video" ? "🗑️ Delete All Gallery Videos" : "🗑️ Delete All Gallery Images";
+        delAllBtn.classList.toggle("hidden", filtered.length === 0 && totalCount === 0);
+      }
 
       const loadMoreWrap = document.getElementById("loadMoreWrap");
       if (loadMoreWrap) {
