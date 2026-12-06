@@ -365,7 +365,7 @@ export default async (req) => {
         });
       }
 
-      // 1. Poll Wizzx.ai Video Task Status (Video Studio uses WIZZX_API_KEY)
+      // 1. Poll Wizzx.ai Video Task Status
       if (body.action === "poll") {
         let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
         rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
@@ -429,28 +429,44 @@ export default async (req) => {
       const isVideo = body.mode === "video";
       const rawRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
       const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
+      const clientRefNames = Array.isArray(body.referenceNames) ? body.referenceNames : [];
 
-      async function resolveAllRefDataUrls(limit) {
+      // Strictly preserve exact 1-to-1 serial order AND retrieve saved character names from refStore!
+      async function resolveAllRefEntries(limit) {
         const resolved = [];
-        for (let i = 0; i < Math.min(Math.max(rawRefs.length, refIds.length), limit); i++) {
+        const total = Math.min(Math.max(rawRefs.length, refIds.length), limit);
+        for (let i = 0; i < total; i++) {
           const item = rawRefs[i];
+          const rid = refIds[i];
+          const fallbackName = (clientRefNames[i] || `Character #${i + 1}`).trim();
+
           if (item && (item.startsWith("data:") || item.startsWith("http"))) {
-            resolved.push(item);
-          } else if (refIds[i]) {
-            const r = await refStore.get(refIds[i], { type: "json" });
+            resolved.push({ dataUrl: item, name: fallbackName, index: i + 1 });
+          } else if (rid) {
+            const r = await refStore.get(rid, { type: "json" });
             if (r?.dataUrl) {
-              resolved.push(r.dataUrl);
+              resolved.push({
+                dataUrl: r.dataUrl,
+                name: (r.name || fallbackName).trim(),
+                index: i + 1
+              });
               continue;
             }
-            const b = await binaryStore.get(refIds[i], { type: "json" });
-            if (b?.dataUrl) resolved.push(b.dataUrl);
+            const b = await binaryStore.get(rid, { type: "json" });
+            if (b?.dataUrl) {
+              resolved.push({
+                dataUrl: b.dataUrl,
+                name: fallbackName,
+                index: i + 1
+              });
+            }
           }
         }
         return resolved;
       }
 
       if (isVideo) {
-        // VIDEO STUDIO -> Wizzx.ai Seedance 2.0 Mini (uses WIZZX_API_KEY)
+        // VIDEO STUDIO -> Wizzx.ai Seedance 2.0 Mini
         let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
         rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
         const wizzxKey = process.env.WIZZX_API_KEY;
@@ -462,11 +478,11 @@ export default async (req) => {
           );
         }
 
-        const singleRefList = await resolveAllRefDataUrls(1);
+        const singleRefList = await resolveAllRefEntries(1);
         const hasRef = singleRefList.length > 0;
         let publicImageUrls = [];
         if (hasRef) {
-          const rawImg = singleRefList[0];
+          const rawImg = singleRefList[0].dataUrl;
           if (rawImg.startsWith("http://") || rawImg.startsWith("https://")) {
             publicImageUrls = [rawImg];
           } else {
@@ -517,8 +533,7 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (uses OPENAI_API_KEY)
-        // Locked strictly to: gpt-image-2.5-sunburst | 1K (1024x1536 for 9:16) | low quality
+        // IMAGE STUDIO -> Official OpenAI API with Automatic Character Serial & Identity Manifest
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -531,19 +546,37 @@ export default async (req) => {
         await imageJobsStore.setJSON(jobId, { status: "processing", createdAt: Date.now() });
 
         try {
-          const imageRefs = await resolveAllRefDataUrls(16);
+          const refEntries = await resolveAllRefEntries(16);
           const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
           const resolvedModel = "gpt-image-2.5-sunburst";
           const lockedSize = "1024x1536";
           const lockedQuality = "low";
 
+          // Build explicit Character Identity Mapping so OpenAI never swaps 1st/2nd/3rd/4th image characters!
           let finalPrompt = body.prompt;
+          if (refEntries.length > 0) {
+            const ordLabel = (n) => {
+              if (n === 1) return "1st";
+              if (n === 2) return "2nd";
+              if (n === 3) return "3rd";
+              return `${n}th`;
+            };
+            const mappingLines = refEntries
+              .map(
+                (entry) =>
+                  `- Image #${entry.index} (${ordLabel(entry.index)} reference image) = "${entry.name}". Use the exact face, species, colors, crown/accessories, and outfit from Image #${entry.index} whenever the prompt refers to "${entry.name}" or "the ${ordLabel(entry.index)} image character".`
+              )
+              .join("\n");
+
+            finalPrompt = `${body.prompt}\n\n[MANDATORY CHARACTER REFERENCE MAPPING — DO NOT SWAP CHARACTERS]:\n${mappingLines}\nEvery named or numbered reference character above MUST appear in the exact role, pose, and position described for them in the scene, completely distinct from any background extras.`;
+          }
+
           if (body.strictPrompt !== false) {
-            finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
+            finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
           let openaiData;
-          if (imageRefs.length > 0) {
+          if (refEntries.length > 0) {
             const formData = new FormData();
             formData.append("model", resolvedModel);
             formData.append("prompt", finalPrompt);
@@ -551,9 +584,10 @@ export default async (req) => {
             formData.append("size", lockedSize);
             formData.append("quality", lockedQuality);
 
-            imageRefs.forEach((dataUrl, idx) => {
-              const { blob, filename } = dataUrlToBlob(dataUrl);
-              formData.append("image[]", blob, `ref_${idx + 1}_${filename}`);
+            refEntries.forEach((entry) => {
+              const { blob, filename } = dataUrlToBlob(entry.dataUrl);
+              const safeSlug = entry.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "char";
+              formData.append("image[]", blob, `image_${entry.index}_${safeSlug}_${filename}`);
             });
 
             const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
@@ -622,7 +656,7 @@ export default async (req) => {
               url: lightweightUrl,
               prompt: body.prompt,
               model: resolvedModel,
-              meta: `9:16 • 1K • Low • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
+              meta: `9:16 • 1K • Low • ${resolvedModel}${refEntries.length ? " • " + refEntries.length + " Refs" : ""}`,
               referenceIds: refIds.slice(0, 16),
               createdAt: Date.now()
             };

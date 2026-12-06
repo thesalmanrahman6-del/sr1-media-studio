@@ -861,10 +861,10 @@
           <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-black/85 hover:bg-rose-600 text-white text-[8px] flex items-center justify-center">
             ✕
           </button>
-          <span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/85 text-[8px] font-extrabold ${
+          <span class="absolute bottom-0.5 left-0.5 right-0.5 truncate px-1 rounded bg-black/85 text-[8px] font-extrabold ${
             idx === 0 ? "text-[#c6ff42]" : "text-zinc-300"
           }">
-            ${idx === 0 ? "#1" : "#" + (idx + 1)}
+            #${idx + 1}${item.name ? " " + item.name : ""}
           </span>
         </div>`
         )
@@ -1021,6 +1021,7 @@
       const selectedRefs = modeState[jobMode].referenceImages;
 
       const activeRefIds = selectedRefs.map((r) => r.id || "");
+      const activeRefNames = selectedRefs.map((r, idx) => r.name || `Character #${idx + 1}`);
       const activeRefUrls = selectedRefs.map((r) => {
         const rid = String(r.id || "");
         const isCloudSaved = rid.startsWith("ref_") || rid.startsWith("media_") || rid.startsWith("legacy_ref_");
@@ -1052,6 +1053,7 @@
           prompt,
           referenceImages: activeRefUrls,
           referenceIds: activeRefIds,
+          referenceNames: activeRefNames,
           duration: durationVal,
           resolution: resolutionVal,
           audio: audioEnabled,
