@@ -533,7 +533,7 @@ export default async (req) => {
         }
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Official OpenAI API with Automatic Character Serial & Identity Manifest
+        // IMAGE STUDIO -> Imagen Art Style Interleaved Reference Ordering via OpenAI Responses API (with automatic Images API fallback)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -552,84 +552,160 @@ export default async (req) => {
           const lockedSize = "1024x1536";
           const lockedQuality = "low";
 
-          // Build explicit Character Identity Mapping so OpenAI never swaps 1st/2nd/3rd/4th image characters!
+          const ordLabel = (n) => {
+            if (n === 1) return "1st";
+            if (n === 2) return "2nd";
+            if (n === 3) return "3rd";
+            return `${n}th`;
+          };
+
           let finalPrompt = body.prompt;
           if (refEntries.length > 0) {
-            const ordLabel = (n) => {
-              if (n === 1) return "1st";
-              if (n === 2) return "2nd";
-              if (n === 3) return "3rd";
-              return `${n}th`;
-            };
             const mappingLines = refEntries
               .map(
                 (entry) =>
-                  `- Image #${entry.index} (${ordLabel(entry.index)} reference image) = "${entry.name}". Use the exact face, species, colors, crown/accessories, and outfit from Image #${entry.index} whenever the prompt refers to "${entry.name}" or "the ${ordLabel(entry.index)} image character".`
+                  `• ${ordLabel(entry.index)} image (Reference Image #${entry.index}) = "${entry.name}". When the prompt mentions "${entry.name}" or "${ordLabel(entry.index)} image character", render the exact character, face, species, crown/accessories, and outfit shown in Reference Image #${entry.index}.`
               )
               .join("\n");
 
-            finalPrompt = `${body.prompt}\n\n[MANDATORY CHARACTER REFERENCE MAPPING — DO NOT SWAP CHARACTERS]:\n${mappingLines}\nEvery named or numbered reference character above MUST appear in the exact role, pose, and position described for them in the scene, completely distinct from any background extras.`;
+            finalPrompt = `${body.prompt}\n\n[STRICT REFERENCE BINDING — IMAGEN ART SERIAL ORDER]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role. Never replace or swap them with generic background characters.`;
           }
 
           if (body.strictPrompt !== false) {
             finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
-          let openaiData;
-          if (refEntries.length > 0) {
-            const formData = new FormData();
-            formData.append("model", resolvedModel);
-            formData.append("prompt", finalPrompt);
-            formData.append("n", String(batchCount));
-            formData.append("size", lockedSize);
-            formData.append("quality", lockedQuality);
-
-            refEntries.forEach((entry) => {
-              const { blob, filename } = dataUrlToBlob(entry.dataUrl);
-              const safeSlug = entry.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "char";
-              formData.append("image[]", blob, `image_${entry.index}_${safeSlug}_${filename}`);
-            });
-
-            const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${openaiKey}`
-              },
-              body: formData
-            });
-            openaiData = await safeParseJson(oaiRes, "OpenAI Image Edit");
-
-            if (!oaiRes.ok) {
-              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`;
-              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
-              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
+          // Helper: Interleaved Responses API call (sends "Reference Image 1 (1st image character):" right BEFORE image 1, etc. — exact Imagen Art binding!)
+          async function generateOneViaResponsesApi() {
+            const contentBlocks = [];
+            for (const entry of refEntries) {
+              contentBlocks.push({
+                type: "input_text",
+                text: `Reference Image #${entry.index} (${ordLabel(entry.index)} image character — "${entry.name}"):`
+              });
+              contentBlocks.push({
+                type: "input_image",
+                image_url: entry.dataUrl,
+                detail: "high"
+              });
             }
-          } else {
-            const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
+            contentBlocks.push({
+              type: "input_text",
+              text: finalPrompt
+            });
+
+            const resp = await fetch("https://api.openai.com/v1/responses", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${openaiKey}`
               },
               body: JSON.stringify({
-                model: resolvedModel,
-                prompt: finalPrompt,
-                n: batchCount,
-                size: lockedSize,
-                quality: lockedQuality
+                model: "gpt-4.1-mini",
+                input: [
+                  {
+                    role: "user",
+                    content: contentBlocks
+                  }
+                ],
+                tools: [
+                  {
+                    type: "image_generation",
+                    model: resolvedModel,
+                    size: lockedSize,
+                    quality: lockedQuality,
+                    ...(refEntries.length > 0 ? { input_fidelity: "high" } : {})
+                  }
+                ],
+                tool_choice: { type: "image_generation" }
               })
             });
-            openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
 
-            if (!oaiRes.ok) {
-              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`;
-              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
-              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
+            const respData = await safeParseJson(resp, "OpenAI Responses API");
+            if (!resp.ok) {
+              throw new Error(respData.error?.message || `Responses API HTTP ${resp.status}`);
             }
+
+            const outputs = Array.isArray(respData.output) ? respData.output : [];
+            const imgCall = outputs.find((o) => o.type === "image_generation_call" && o.result);
+            if (!imgCall || !imgCall.result) {
+              throw new Error("No image_generation_call result in Responses API output");
+            }
+            return `data:image/png;base64,${imgCall.result}`;
           }
 
-          const imagesList = Array.isArray(openaiData.data) ? openaiData.data : [];
-          if (imagesList.length === 0) {
+          // Fallback: Standard Images API with input_fidelity="high"
+          async function generateBatchViaImagesApi() {
+            let openaiData;
+            if (refEntries.length > 0) {
+              const formData = new FormData();
+              formData.append("model", resolvedModel);
+              formData.append("prompt", finalPrompt);
+              formData.append("n", String(batchCount));
+              formData.append("size", lockedSize);
+              formData.append("quality", lockedQuality);
+              formData.append("input_fidelity", "high");
+
+              refEntries.forEach((entry) => {
+                const { blob, filename } = dataUrlToBlob(entry.dataUrl);
+                const safeSlug = entry.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "char";
+                formData.append("image[]", blob, `image_${entry.index}_${safeSlug}_${filename}`);
+              });
+
+              const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${openaiKey}`
+                },
+                body: formData
+              });
+              openaiData = await safeParseJson(oaiRes, "OpenAI Image Edit");
+              if (!oaiRes.ok) {
+                throw new Error(openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`);
+              }
+            } else {
+              const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${openaiKey}`
+                },
+                body: JSON.stringify({
+                  model: resolvedModel,
+                  prompt: finalPrompt,
+                  n: batchCount,
+                  size: lockedSize,
+                  quality: lockedQuality
+                })
+              });
+              openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
+              if (!oaiRes.ok) {
+                throw new Error(openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`);
+              }
+            }
+
+            const imagesList = Array.isArray(openaiData.data) ? openaiData.data : [];
+            return imagesList
+              .map((item) => item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null))
+              .filter(Boolean);
+          }
+
+          let generatedDataUrls = [];
+          if (refEntries.length > 0) {
+            try {
+              // Use Imagen Art interleaved image+text binding when reference images are present
+              generatedDataUrls = await Promise.all(
+                Array.from({ length: batchCount }, () => generateOneViaResponsesApi())
+              );
+            } catch (respErr) {
+              console.warn("Responses API fallback to Images API:", respErr.message);
+              generatedDataUrls = await generateBatchViaImagesApi();
+            }
+          } else {
+            generatedDataUrls = await generateBatchViaImagesApi();
+          }
+
+          if (generatedDataUrls.length === 0) {
             const errMsg = "OpenAI থেকে কোনো ইমেজ পাওয়া যায়নি।";
             await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
             return Response.json({ error: errMsg }, { status: 500 });
@@ -637,10 +713,7 @@ export default async (req) => {
 
           const savedRecords = [];
           const lightweightRecords = [];
-          for (const item of imagesList) {
-            const rawDataUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
-            if (!rawDataUrl) continue;
-
+          for (const rawDataUrl of generatedDataUrls) {
             const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             const lightweightUrl = rawDataUrl.startsWith("data:")
               ? `/.netlify/functions/studio/media/${id}.png`
