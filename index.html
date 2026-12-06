@@ -107,7 +107,7 @@
         <h1 class="font-extrabold text-sm tracking-tight bg-gradient-to-r from-[#c6ff42] via-white to-[#a3e635] bg-clip-text text-transparent">
           SR1 Media Studio
         </h1>
-        <p class="text-[9px] text-[#c6ff42]/85 font-semibold tracking-wider">OPENAI IMAGE • WAVESPEED & WIZZX VIDEO</p>
+        <p class="text-[9px] text-[#c6ff42]/85 font-semibold tracking-wider">OPENAI IMAGE • WIZZX & WAVESPEED VIDEO</p>
       </div>
     </div>
 
@@ -261,12 +261,12 @@
             </div>
           </div>
 
-          <!-- Video Controls (Dropdown for Seedance 1.5 Pro vs 2.0 Mini + Dropdown for 480p default / 720p + Duration + Audio) -->
+          <!-- Video Controls: Seedance 2.0 Mini DEFAULT first, Seedance 1.5 Pro second + 480p default dropdown -->
           <div id="videoControls" class="hidden flex items-center gap-2 flex-wrap">
-            <!-- Video Model Dropdown -->
+            <!-- Video Model Dropdown (Seedance 2.0 Mini selected by default!) -->
             <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
-              <option value="seedance-1.5-pro" selected>🚀 Seedance 1.5 Pro (WaveSpeed)</option>
-              <option value="seedance-2.0-mini">⚡ Seedance 2.0 Mini (Wizzx)</option>
+              <option value="seedance-2.0-mini" selected>⚡ Seedance 2.0 Mini (Wizzx)</option>
+              <option value="seedance-1.5-pro">🚀 Seedance 1.5 Pro (WaveSpeed)</option>
             </select>
 
             <!-- Resolution Dropdown Menu (480p always selected by default, 720p option) -->
@@ -275,10 +275,10 @@
               <option value="720p">📺 720p</option>
             </select>
 
-            <!-- Duration Slider -->
+            <!-- Duration Slider (Default 4-15s for Seedance 2.0 Mini, auto-adjusts to 12s for 1.5 Pro) -->
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#111111] border border-zinc-800">
               <span class="text-[11px] text-zinc-400">⏱️</span>
-              <input id="durSlider" type="range" min="4" max="12" value="5" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-16 accent-[#c6ff42] cursor-pointer" />
+              <input id="durSlider" type="range" min="4" max="15" value="5" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-16 accent-[#c6ff42] cursor-pointer" />
               <span id="durValue" class="text-[11px] font-mono font-bold text-[#c6ff42] w-6 text-right">5s</span>
             </div>
 
@@ -467,7 +467,7 @@
     }
 
     function onVideoModelChange() {
-      const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
+      const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-2.0-mini";
       const slider = document.getElementById("durSlider");
       if (slider) {
         slider.max = vidModel === "seedance-1.5-pro" ? "12" : "15";
@@ -499,7 +499,7 @@
         : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer";
 
       const imgModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
-      const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
+      const vidModel = document.getElementById("videoModelSelect")?.value || "seedance-2.0-mini";
       document.getElementById("lockedModelBadge").textContent = isVid
         ? `🔒 ${vidModel}`
         : `🔒 ${imgModel}`;
@@ -855,6 +855,58 @@
         .join("");
     }
 
+    // Use ONLY the generated image itself as a Reference Image in the active studio (without overwriting prompt)
+    async function useGeneratedAsRef(id) {
+      const item = allItemsCache.find((x) => String(x.id) === String(id));
+      if (!item) return;
+
+      const targetMode = currentMode;
+      const maxAllowed = getMaxRefs(targetMode);
+
+      if (targetMode === "video") {
+        modeState.video.referenceImages = [];
+      }
+
+      if (modeState[targetMode].referenceImages.length >= maxAllowed) {
+        alert(`Maximum ${maxAllowed} reference image(s) allowed in ${targetMode} mode.`);
+        return;
+      }
+
+      const thumbPreview = item.url;
+      const entryId = String(item.id);
+      const entry = {
+        id: entryId,
+        name: `Generated #${modeState[targetMode].referenceImages.length + 1}`,
+        dataUrl: item.url.startsWith("data:") ? item.url : "",
+        thumbUrl: thumbPreview
+      };
+      modeState[targetMode].referenceImages.push(entry);
+      renderRefGrid();
+
+      // Highlight the reference strip briefly so user sees it added
+      const refGridEl = document.getElementById("refGrid");
+      if (refGridEl) {
+        refGridEl.classList.add("ring-2", "ring-[#c6ff42]", "rounded-xl");
+        setTimeout(() => refGridEl.classList.remove("ring-2", "ring-[#c6ff42]", "rounded-xl"), 900);
+      }
+
+      // Resolve full dataUrl in background if not already inline
+      if (!entry.dataUrl && activePin) {
+        try {
+          const res = await fetch(`/.netlify/functions/studio?type=media_data&id=${encodeURIComponent(entryId)}`, {
+            headers: { "x-studio-pin": activePin }
+          });
+          const data = await res.json();
+          if (data.dataUrl) {
+            const targetObj = modeState[targetMode].referenceImages.find((r) => String(r.id) === entryId);
+            if (targetObj) targetObj.dataUrl = data.dataUrl;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+
     async function reuseItem(id) {
       const item = allItemsCache.find((x) => String(x.id) === String(id));
       if (!item) return;
@@ -928,7 +980,7 @@
       const batchCount = jobMode === "image" ? selectedCount : 1;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
       const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
-      const videoModel = document.getElementById("videoModelSelect")?.value || "seedance-1.5-pro";
+      const videoModel = document.getElementById("videoModelSelect")?.value || "seedance-2.0-mini";
       const resolutionVal = document.getElementById("resolutionSelect")?.value || "480p";
 
       const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -966,7 +1018,17 @@
           },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error(
+            res.status === 502 || res.status === 504
+              ? "Server request timed out (HTTP " + res.status + "). Please try again."
+              : "Unexpected server response (HTTP " + res.status + ")."
+          );
+        }
 
         if (!res.ok) throw new Error(data.error || "Submission failed");
 
@@ -1025,7 +1087,13 @@
             meta: meta || `${durationVal}s • ${resolutionVal} • 9:16`
           })
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          continue; // Transient gateway hiccup during polling; retry next tick
+        }
         if (!res.ok || data.status === "failed") {
           throw new Error(data.error || "Task failed on server.");
         }
@@ -1215,7 +1283,7 @@
                   </div>
                   <img src="${item.url}" loading="lazy"
                     onload="const el=document.getElementById('loader_${item.id}'); if(el){ el.style.opacity='0'; setTimeout(()=>el.remove(), 300); } this.classList.remove('opacity-0');"
-                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class='text-[10px] text-rose-400'>Preview unavailable</span>';"
+                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class=\'text-[10px] text-rose-400\'>Preview unavailable</span>';"
                     class="w-full h-full object-cover opacity-0 transition-opacity duration-500" />
                 `
             }
@@ -1226,13 +1294,24 @@
           <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
             <p class="text-xs text-zinc-200 line-clamp-2" title="${item.prompt}">${item.prompt}</p>
             <div class="space-y-2 pt-2 border-t border-zinc-800">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-mono text-zinc-400">${item.meta || "9:16"}</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-mono text-zinc-400 truncate">${item.meta || "9:16"}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
                 <button type="button" onclick="reuseItem('${item.id}')"
-                  class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#222719] hover:bg-[#2d3521] border border-[#c6ff42]/40 text-[#c6ff42] transition cursor-pointer"
+                  class="flex-1 text-[10px] font-bold px-2 py-1.5 rounded-lg bg-[#222719] hover:bg-[#2d3521] border border-[#c6ff42]/40 text-[#c6ff42] transition cursor-pointer"
                   title="Load this prompt & reference image back into the prompt box">
                   ↺ Reuse Prompt
                 </button>
+                ${
+                  item.type === "image"
+                    ? `<button type="button" onclick="useGeneratedAsRef('${item.id}')"
+                        class="flex-1 text-[10px] font-bold px-2 py-1.5 rounded-lg bg-[#1d1d1d] hover:bg-[#262b1d] border border-zinc-700 hover:border-[#c6ff42]/60 text-zinc-200 hover:text-[#c6ff42] transition cursor-pointer"
+                        title="Add ONLY this generated image as a reference image without changing your prompt">
+                        📌 Use as Ref
+                      </button>`
+                    : ""
+                }
               </div>
               <div class="flex items-center justify-between gap-1.5">
                 <a href="${item.url}" download="sr1_${item.id}.${item.type === 'video' ? 'mp4' : 'png'}" target="_blank"

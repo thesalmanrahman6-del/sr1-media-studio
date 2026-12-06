@@ -20,6 +20,23 @@ function dataUrlToBlob(dataUrl) {
   };
 }
 
+// Safely parse upstream JSON even if an upstream proxy/gateway returns HTML on timeout/502/504
+async function safeParseJson(res, providerName = "Server") {
+  const rawText = await res.text();
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    const cleanSnippet = rawText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+    throw new Error(
+      `${providerName} returned an HTML error page (HTTP ${res.status}). ${
+        res.status === 502 || res.status === 504
+          ? "Request timed out — try a shorter prompt or 1 image at a time."
+          : cleanSnippet || "Please try again."
+      }`
+    );
+  }
+}
+
 export default async (req) => {
   const url = new URL(req.url);
   const store = getStore("sr1-media-studio-vault");
@@ -121,9 +138,24 @@ export default async (req) => {
     return Response.json({ verified: true });
   }
 
-  // GET: Lightweight metadata list
+  // GET: Lightweight metadata list + single media/ref data fetchers
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
+
+    // Fetch a single generated media's full dataUrl when "Use as Ref" is clicked
+    if (type === "media_data") {
+      const mediaId = url.searchParams.get("id");
+      if (!mediaId) return Response.json({ error: "Missing id" }, { status: 400 });
+      const binRecord = await binaryStore.get(mediaId, { type: "json" });
+      if (binRecord && binRecord.dataUrl) {
+        return Response.json({ dataUrl: binRecord.dataUrl });
+      }
+      const legacyRecord = await store.get(mediaId, { type: "json" });
+      if (legacyRecord && legacyRecord.url) {
+        return Response.json({ dataUrl: legacyRecord.url });
+      }
+      return Response.json({ dataUrl: null });
+    }
 
     if (type === "item_refs") {
       const itemId = url.searchParams.get("id");
@@ -136,7 +168,9 @@ export default async (req) => {
         const loaded = await Promise.all(
           record.referenceIds.map(async (rid) => {
             const r = await refStore.get(rid, { type: "json" });
-            return r?.dataUrl || null;
+            if (r?.dataUrl) return r.dataUrl;
+            const b = await binaryStore.get(rid, { type: "json" });
+            return b?.dataUrl || null;
           })
         );
         resolvedRefs = loaded.filter(Boolean);
@@ -269,7 +303,7 @@ export default async (req) => {
         });
       }
 
-      // 1. Poll Video Task Status (Supports both WaveSpeed.ai for Seedance 1.5 Pro & Wizzx.ai for Seedance 2.0 Mini)
+      // 1. Poll Video Task Status (Supports both Wizzx.ai for Seedance 2.0 Mini & WaveSpeed.ai for Seedance 1.5 Pro)
       if (body.action === "poll") {
         const provider = body.provider || (body.model === "seedance-1.5-pro" ? "wavespeed" : "wizzx");
 
@@ -288,7 +322,7 @@ export default async (req) => {
               Authorization: `Bearer ${wsKey}`
             }
           });
-          const pollData = await pollRes.json();
+          const pollData = await safeParseJson(pollRes, "WaveSpeed");
           const taskInfo = pollData.data || pollData;
           const status = (taskInfo.status || "").toLowerCase();
 
@@ -343,7 +377,7 @@ export default async (req) => {
             },
             body: JSON.stringify({ task_id: body.taskId })
           });
-          const pollData = await pollRes.json();
+          const pollData = await safeParseJson(pollRes, "Wizzx AI");
           const taskInfo = pollData.data || pollData;
           const status = (taskInfo.status || "").toUpperCase();
 
@@ -390,20 +424,26 @@ export default async (req) => {
 
       async function resolveAllRefDataUrls(limit) {
         const resolved = [];
-        for (let i = 0; i < Math.min(rawRefs.length, limit); i++) {
+        for (let i = 0; i < Math.min(Math.max(rawRefs.length, refIds.length), limit); i++) {
           const item = rawRefs[i];
           if (item && (item.startsWith("data:") || item.startsWith("http"))) {
             resolved.push(item);
           } else if (refIds[i]) {
             const r = await refStore.get(refIds[i], { type: "json" });
-            if (r?.dataUrl) resolved.push(r.dataUrl);
+            if (r?.dataUrl) {
+              resolved.push(r.dataUrl);
+              continue;
+            }
+            const b = await binaryStore.get(refIds[i], { type: "json" });
+            if (b?.dataUrl) resolved.push(b.dataUrl);
           }
         }
         return resolved;
       }
 
       if (isVideo) {
-        const videoModel = body.videoModel === "seedance-2.0-mini" ? "seedance-2.0-mini" : "seedance-1.5-pro";
+        // Default video model is now seedance-2.0-mini
+        const videoModel = body.videoModel === "seedance-1.5-pro" ? "seedance-1.5-pro" : "seedance-2.0-mini";
         const resolution = body.resolution === "720p" ? "720p" : "480p";
         const singleRefList = await resolveAllRefDataUrls(1);
         const hasRef = singleRefList.length > 0;
@@ -453,7 +493,7 @@ export default async (req) => {
             },
             body: JSON.stringify(wsPayload)
           });
-          const wsData = await wsRes.json();
+          const wsData = await safeParseJson(wsRes, "WaveSpeed");
 
           if (!wsRes.ok || (wsData.code !== undefined && wsData.code !== 200 && wsData.code !== 0)) {
             return Response.json(
@@ -503,7 +543,7 @@ export default async (req) => {
             },
             body: JSON.stringify(payload)
           });
-          const data = await apiRes.json();
+          const data = await safeParseJson(apiRes, "Wizzx AI");
 
           if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
             return Response.json(
@@ -572,7 +612,7 @@ export default async (req) => {
             },
             body: formData
           });
-          openaiData = await oaiRes.json();
+          openaiData = await safeParseJson(oaiRes, "OpenAI Image Edit");
 
           if (!oaiRes.ok) {
             return Response.json(
@@ -595,7 +635,7 @@ export default async (req) => {
               quality: "high"
             })
           });
-          openaiData = await oaiRes.json();
+          openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
 
           if (!oaiRes.ok) {
             return Response.json(
