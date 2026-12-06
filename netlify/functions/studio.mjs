@@ -640,22 +640,14 @@ export default async (req) => {
         try {
           const imageRefs = await resolveAllRefDataUrls(16);
           const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
-          const validModels = [
-            "gpt-image-2.6-sunburst",
-            "gpt-image-2.6-flare",
-            "gpt-image-2.5-sunburst",
-            "gpt-image-2.5-flare",
-            "gpt-image-2"
-          ];
-          const resolvedModel = validModels.includes(body.imageModel)
-            ? body.imageModel
-            : "gpt-image-2.6-sunburst";
+          // Locked strictly to gpt-image-2.6-sunburst | 1K (1024x1536 for 9:16) | low quality
+          const resolvedModel = "gpt-image-2.6-sunburst";
+          const lockedSize = "1024x1536";
+          const lockedQuality = "low";
 
           let finalPrompt = body.prompt;
           if (body.strictPrompt !== false) {
-            finalPrompt = `${body.prompt}
-
-[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
+            finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
           }
 
           let openaiData;
@@ -664,8 +656,8 @@ export default async (req) => {
             formData.append("model", resolvedModel);
             formData.append("prompt", finalPrompt);
             formData.append("n", String(batchCount));
-            formData.append("size", "1024x1536");
-            formData.append("quality", "high");
+            formData.append("size", lockedSize);
+            formData.append("quality", lockedQuality);
 
             imageRefs.forEach((dataUrl, idx) => {
               const { blob, filename } = dataUrlToBlob(dataUrl);
@@ -697,8 +689,8 @@ export default async (req) => {
                 model: resolvedModel,
                 prompt: finalPrompt,
                 n: batchCount,
-                size: "1024x1536",
-                quality: "high"
+                size: lockedSize,
+                quality: lockedQuality
               })
             });
             openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
@@ -738,7 +730,7 @@ export default async (req) => {
               url: lightweightUrl,
               prompt: body.prompt,
               model: resolvedModel,
-              meta: `9:16 • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
+              meta: `9:16 • 1K • Low • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
               referenceIds: refIds.slice(0, 16),
               createdAt: Date.now()
             };
