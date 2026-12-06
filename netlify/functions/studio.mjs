@@ -20,7 +20,6 @@ function dataUrlToBlob(dataUrl) {
   };
 }
 
-// Safely parse upstream JSON even if an upstream proxy/gateway returns HTML on timeout/502/504
 async function safeParseJson(res, providerName = "Server") {
   const rawText = await res.text();
   try {
@@ -30,7 +29,7 @@ async function safeParseJson(res, providerName = "Server") {
     throw new Error(
       `${providerName} returned an HTML error page (HTTP ${res.status}). ${
         res.status === 502 || res.status === 504
-          ? "Request timed out — try a shorter prompt or 1 image at a time."
+          ? "Request timed out — please retry."
           : cleanSnippet || "Please try again."
       }`
     );
@@ -43,6 +42,7 @@ export default async (req) => {
   const binaryStore = getStore("sr1-media-studio-binary");
   const refStore = getStore("sr1-media-studio-refs");
   const publicTempStore = getStore("sr1-media-studio-public-refs");
+  const imageJobsStore = getStore("sr1-media-studio-img-jobs");
 
   // 1. Fast Binary Media Endpoint
   if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
@@ -96,7 +96,7 @@ export default async (req) => {
     }
   }
 
-  // 2. Public HTTPS Image Bridge for Video APIs (Wizzx.ai & WaveSpeed.ai)
+  // 2. Public HTTPS Image Bridge for Video APIs
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -138,9 +138,37 @@ export default async (req) => {
     return Response.json({ verified: true });
   }
 
-  // GET: Lightweight metadata list + single media/ref data fetchers
+  // GET Endpoints
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
+
+    // Poll Background OpenAI Image Job Status (Prevents HTTP 504 Timeout!)
+    if (type === "image_job_status") {
+      const jobId = url.searchParams.get("job_id");
+      if (!jobId) return Response.json({ status: "failed", error: "Missing job_id" }, { status: 400 });
+
+      const job = await imageJobsStore.get(jobId, { type: "json" });
+      if (!job) {
+        return Response.json({ status: "processing" });
+      }
+      if (job.status === "completed") {
+        // Hydrate full dataUrls for immediate 0ms rendering on browser
+        const hydrated = await Promise.all(
+          (job.records || []).map(async (rec) => {
+            const bin = await binaryStore.get(rec.id, { type: "json" });
+            return {
+              ...rec,
+              url: bin?.dataUrl || rec.url
+            };
+          })
+        );
+        return Response.json({ status: "completed", records: hydrated });
+      }
+      if (job.status === "failed") {
+        return Response.json({ status: "failed", error: job.error || "Image generation failed" }, { status: 400 });
+      }
+      return Response.json({ status: "processing" });
+    }
 
     if (type === "media_data") {
       const mediaId = url.searchParams.get("id");
@@ -263,13 +291,12 @@ export default async (req) => {
     }
   }
 
-  // DELETE: Delete single item OR Delete ALL gallery items for a mode (and purge all Netlify Blobs storage!)
+  // DELETE Endpoints
   if (req.method === "DELETE") {
     try {
       const body = await req.json();
       const { id, target, action, mode } = body;
 
-      // Delete ALL gallery items (for active mode "image" or "video", or all if unspecified)
       if (action === "delete_all_gallery") {
         const targetMode = mode ? String(mode).toLowerCase() : null;
         const { blobs } = await store.list();
@@ -287,13 +314,11 @@ export default async (req) => {
           })
         );
 
-        // Also clean up any orphaned binary keys if deleting everything
         if (!targetMode) {
           const { blobs: binBlobs } = await binaryStore.list();
           await Promise.all(binBlobs.map((b) => binaryStore.delete(b.key).catch(() => {})));
         }
 
-        // Purge temporary public bridge refs as well so no leftover blobs remain
         try {
           const { blobs: tempBlobs } = await publicTempStore.list();
           await Promise.all(tempBlobs.map((b) => publicTempStore.delete(b.key).catch(() => {})));
@@ -316,7 +341,7 @@ export default async (req) => {
     }
   }
 
-  // POST: Save reference asset, Poll video task, or Submit generation
+  // POST Endpoints
   if (req.method === "POST") {
     try {
       const body = await req.json();
@@ -600,7 +625,7 @@ export default async (req) => {
           return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         }
       } else {
-        // IMAGE STUDIO -> Official OpenAI API
+        // IMAGE STUDIO -> Official OpenAI API with Async Job ID tracking so HTTP 504 never breaks UI!
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -609,118 +634,134 @@ export default async (req) => {
           );
         }
 
-        const imageRefs = await resolveAllRefDataUrls(16);
-        const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
-        const validModels = [
-          "gpt-image-2.6-sunburst",
-          "gpt-image-2.6-flare",
-          "gpt-image-2.5-sunburst",
-          "gpt-image-2.5-flare",
-          "gpt-image-2"
-        ];
-        const resolvedModel = validModels.includes(body.imageModel)
-          ? body.imageModel
-          : "gpt-image-2.6-sunburst";
+        const jobId = body.clientJobId || `imgjob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        await imageJobsStore.setJSON(jobId, { status: "processing", createdAt: Date.now() });
 
-        let finalPrompt = body.prompt;
-        if (body.strictPrompt !== false) {
-          finalPrompt = `${body.prompt}
+        try {
+          const imageRefs = await resolveAllRefDataUrls(16);
+          const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
+          const validModels = [
+            "gpt-image-2.6-sunburst",
+            "gpt-image-2.6-flare",
+            "gpt-image-2.5-sunburst",
+            "gpt-image-2.5-flare",
+            "gpt-image-2"
+          ];
+          const resolvedModel = validModels.includes(body.imageModel)
+            ? body.imageModel
+            : "gpt-image-2.6-sunburst";
+
+          let finalPrompt = body.prompt;
+          if (body.strictPrompt !== false) {
+            finalPrompt = `${body.prompt}
 
 [Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
-        }
-
-        let openaiData;
-        if (imageRefs.length > 0) {
-          const formData = new FormData();
-          formData.append("model", resolvedModel);
-          formData.append("prompt", finalPrompt);
-          formData.append("n", String(batchCount));
-          formData.append("size", "1024x1536");
-          formData.append("quality", "high");
-
-          imageRefs.forEach((dataUrl, idx) => {
-            const { blob, filename } = dataUrlToBlob(dataUrl);
-            formData.append("image[]", blob, `ref_${idx + 1}_${filename}`);
-          });
-
-          const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${openaiKey}`
-            },
-            body: formData
-          });
-          openaiData = await safeParseJson(oaiRes, "OpenAI Image Edit");
-
-          if (!oaiRes.ok) {
-            return Response.json(
-              { error: openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`, raw: openaiData },
-              { status: oaiRes.status }
-            );
           }
-        } else {
-          const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${openaiKey}`
-            },
-            body: JSON.stringify({
+
+          let openaiData;
+          if (imageRefs.length > 0) {
+            const formData = new FormData();
+            formData.append("model", resolvedModel);
+            formData.append("prompt", finalPrompt);
+            formData.append("n", String(batchCount));
+            formData.append("size", "1024x1536");
+            formData.append("quality", "high");
+
+            imageRefs.forEach((dataUrl, idx) => {
+              const { blob, filename } = dataUrlToBlob(dataUrl);
+              formData.append("image[]", blob, `ref_${idx + 1}_${filename}`);
+            });
+
+            const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${openaiKey}`
+              },
+              body: formData
+            });
+            openaiData = await safeParseJson(oaiRes, "OpenAI Image Edit");
+
+            if (!oaiRes.ok) {
+              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`;
+              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
+              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
+            }
+          } else {
+            const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${openaiKey}`
+              },
+              body: JSON.stringify({
+                model: resolvedModel,
+                prompt: finalPrompt,
+                n: batchCount,
+                size: "1024x1536",
+                quality: "high"
+              })
+            });
+            openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
+
+            if (!oaiRes.ok) {
+              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`;
+              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
+              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
+            }
+          }
+
+          const imagesList = Array.isArray(openaiData.data) ? openaiData.data : [];
+          if (imagesList.length === 0) {
+            const errMsg = "OpenAI থেকে কোনো ইমেজ পাওয়া যায়নি।";
+            await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
+            return Response.json({ error: errMsg }, { status: 500 });
+          }
+
+          const savedRecords = [];
+          const lightweightRecords = [];
+          for (const item of imagesList) {
+            const rawDataUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
+            if (!rawDataUrl) continue;
+
+            const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const lightweightUrl = rawDataUrl.startsWith("data:")
+              ? `/.netlify/functions/studio/media/${id}.png`
+              : rawDataUrl;
+
+            if (rawDataUrl.startsWith("data:")) {
+              await binaryStore.setJSON(id, { dataUrl: rawDataUrl });
+            }
+
+            const record = {
+              id,
+              type: "image",
+              url: lightweightUrl,
+              prompt: body.prompt,
               model: resolvedModel,
-              prompt: finalPrompt,
-              n: batchCount,
-              size: "1024x1536",
-              quality: "high"
-            })
-          });
-          openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
-
-          if (!oaiRes.ok) {
-            return Response.json(
-              { error: openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`, raw: openaiData },
-              { status: oaiRes.status }
-            );
-          }
-        }
-
-        const imagesList = Array.isArray(openaiData.data) ? openaiData.data : [];
-        if (imagesList.length === 0) {
-          return Response.json({ error: "OpenAI থেকে কোনো ইমেজ পাওয়া যায়নি।" }, { status: 500 });
-        }
-
-        const savedRecords = [];
-        for (const item of imagesList) {
-          const rawDataUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
-          if (!rawDataUrl) continue;
-
-          const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          const lightweightUrl = rawDataUrl.startsWith("data:")
-            ? `/.netlify/functions/studio/media/${id}.png`
-            : rawDataUrl;
-
-          if (rawDataUrl.startsWith("data:")) {
-            await binaryStore.setJSON(id, { dataUrl: rawDataUrl });
+              meta: `9:16 • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
+              referenceIds: refIds.slice(0, 16),
+              createdAt: Date.now()
+            };
+            await store.setJSON(id, record);
+            lightweightRecords.push(record);
+            savedRecords.push({
+              ...record,
+              url: rawDataUrl
+            });
           }
 
-          const record = {
-            id,
-            type: "image",
-            url: lightweightUrl,
-            prompt: body.prompt,
-            model: resolvedModel,
-            meta: `9:16 • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
-            referenceIds: refIds.slice(0, 16),
-            createdAt: Date.now()
-          };
-          await store.setJSON(id, record);
-
-          savedRecords.push({
-            ...record,
-            url: rawDataUrl
+          // Mark job completed in store so even if Netlify gateway timed out at 26s, client polling retrieves it seamlessly!
+          await imageJobsStore.setJSON(jobId, {
+            status: "completed",
+            records: lightweightRecords,
+            completedAt: Date.now()
           });
-        }
 
-        return Response.json({ status: "completed", records: savedRecords });
+          return Response.json({ status: "completed", jobId, records: savedRecords });
+        } catch (innerErr) {
+          await imageJobsStore.setJSON(jobId, { status: "failed", error: innerErr.message });
+          throw innerErr;
+        }
       }
     } catch (err) {
       return Response.json({ error: err.message }, { status: 500 });

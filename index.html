@@ -548,7 +548,7 @@
       });
     }
 
-    function compressImageFile(file, maxDim = 960) {
+    function compressImageFile(file, maxDim = 768) {
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
@@ -569,7 +569,7 @@
             canvas.height = height;
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL("image/png"));
+            resolve(canvas.toDataURL("image/jpeg", 0.86));
           };
           img.src = ev.target.result;
         };
@@ -972,6 +972,38 @@
       }
     }
 
+    async function pollImageJobUntilDone(clientJobId) {
+      // Poll for up to 2.5 minutes while OpenAI finishes multi-character image rendering in background
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2500));
+        try {
+          const res = await fetch(
+            `/.netlify/functions/studio?type=image_job_status&job_id=${encodeURIComponent(clientJobId)}`,
+            { headers: { "x-studio-pin": activePin } }
+          );
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            if (errData.status === "failed") {
+              throw new Error(errData.error || "Image generation failed");
+            }
+            continue;
+          }
+          const data = await res.json();
+          if (data.status === "completed" && Array.isArray(data.records) && data.records.length > 0) {
+            return data.records;
+          }
+          if (data.status === "failed") {
+            throw new Error(data.error || "Image generation failed");
+          }
+        } catch (e) {
+          if (e.message && !e.message.includes("Failed to fetch")) {
+            throw e;
+          }
+        }
+      }
+      throw new Error("Image generation took longer than expected. Click Sync in a moment.");
+    }
+
     async function generateMedia() {
       syncCurrentPromptToState();
       const jobMode = currentMode;
@@ -981,15 +1013,22 @@
       const durationVal = Number(document.getElementById("durSlider").value) || 5;
       const strictPrompt = document.getElementById("strictPromptCheck")?.checked !== false;
       const selectedRefs = modeState[jobMode].referenceImages;
-      const activeRefUrls = selectedRefs.map((r) => r.dataUrl || "");
+
+      // Send ONLY lightweight IDs for already-saved cloud assets (prevents HTTP 413 Payload Too Large!)
       const activeRefIds = selectedRefs.map((r) => r.id || "");
+      const activeRefUrls = selectedRefs.map((r) => {
+        const rid = String(r.id || "");
+        const isCloudSaved = rid.startsWith("ref_") || rid.startsWith("media_") || rid.startsWith("legacy_ref_");
+        return isCloudSaved ? "" : (r.dataUrl || "");
+      });
+
       const batchCount = jobMode === "image" ? selectedCount : 1;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
       const imageModel = document.getElementById("imageModelSelect")?.value || "gpt-image-2.6-sunburst";
       const videoModel = document.getElementById("videoModelSelect")?.value || "seedance-2.0-mini";
       const resolutionVal = document.getElementById("resolutionSelect")?.value || "480p";
 
-      const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const jobId = `imgjob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       modeState[jobMode].activeJobs.push({
         id: jobId,
         startedAt: Date.now(),
@@ -1004,6 +1043,7 @@
       try {
         const payload = {
           mode: jobMode,
+          clientJobId: jobId,
           prompt,
           referenceImages: activeRefUrls,
           referenceIds: activeRefIds,
@@ -1024,25 +1064,37 @@
           },
           body: JSON.stringify(payload)
         });
+
+        // If Netlify's 26-second edge gateway timed out (HTTP 502/504) while OpenAI is still generating,
+        // DO NOT throw an error! Seamlessly keep the loading card visible and poll the background job!
+        if (jobMode === "image" && (res.status === 502 || res.status === 504)) {
+          const records = await pollImageJobUntilDone(jobId);
+          mergeNewRecordsToCache(records);
+          return;
+        }
+
         const rawText = await res.text();
         let data;
         try {
           data = JSON.parse(rawText);
         } catch {
-          throw new Error(
-            res.status === 502 || res.status === 504
-              ? "Server request timed out (HTTP " + res.status + "). Please try again."
-              : "Unexpected server response (HTTP " + res.status + ")."
-          );
+          if (jobMode === "image") {
+            const records = await pollImageJobUntilDone(jobId);
+            mergeNewRecordsToCache(records);
+            return;
+          }
+          throw new Error("Unexpected server response (HTTP " + res.status + ").");
         }
 
-        if (!res.ok) throw new Error(data.error || "Submission failed");
+        if (!res.ok) {
+          if (res.status === 413) {
+            throw new Error("Reference images payload too large (HTTP 413). Please select saved characters from the library.");
+          }
+          throw new Error(data.error || "Submission failed");
+        }
 
         if (data.status === "completed") {
           mergeNewRecordsToCache(data.records);
-          modeState[jobMode].activeJobs = modeState[jobMode].activeJobs.filter((j) => j.id !== jobId);
-          updateStatusUI();
-          renderFilteredGallery();
           return;
         }
 
@@ -1331,15 +1383,17 @@
             ${
               item.type === "video"
                 ? `<video src="${item.url}" controls loop preload="metadata" playsinline class="w-full h-full object-cover"></video>`
+                : item.url && item.url.startsWith("data:")
+                ? `<img src="${item.url}" class="w-full h-full object-cover" />`
                 : `
-                  <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-300">
-                    <div class="w-8 h-8 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
-                    <span class="text-[10px] font-semibold text-[#c6ff42]">Loading Image...</span>
+                  <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-200">
+                    <div class="w-7 h-7 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
+                    <span class="text-[10px] font-semibold text-[#c6ff42]">Loading...</span>
                   </div>
-                  <img src="${item.url}" loading="lazy"
-                    onload="const el=document.getElementById('loader_${item.id}'); if(el){ el.style.opacity='0'; setTimeout(()=>el.remove(), 300); } this.classList.remove('opacity-0');"
+                  <img src="${item.url}"
+                    onload="const el=document.getElementById('loader_${item.id}'); if(el) el.remove(); this.classList.remove('opacity-0');"
                     onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class=\'text-[10px] text-rose-400\'>Preview unavailable</span>';"
-                    class="w-full h-full object-cover opacity-0 transition-opacity duration-500" />
+                    class="w-full h-full object-cover opacity-0 transition-opacity duration-300" />
                 `
             }
             <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/80 border border-[#c6ff42]/35 text-[#c6ff42] backdrop-blur">
