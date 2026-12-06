@@ -8,7 +8,7 @@
     <circle cx="38" cy="98" r="2.6"/><circle cx="48" cy="93" r="2.6"/><circle cx="58" cy="88" r="2.6"/><circle cx="68" cy="83" r="2.6"/><circle cx="78" cy="78" r="2.6"/><circle cx="88" cy="73" r="2.6"/>
     <circle cx="38" cy="108" r="2.6"/><circle cx="48" cy="103" r="2.6"/><circle cx="58" cy="98" r="2.6"/><circle cx="68" cy="93" r="2.6"/><circle cx="78" cy="88" r="2.6"/><circle cx="88" cy="83" r="2.6"/>
     <circle cx="38" cy="118" r="2.6"/><circle cx="48" cy="113" r="2.6"/><circle cx="58" cy="108" r="2.6"/><circle cx="68" cy="103" r="2.6"/><circle cx="78" cy="98" r="2.6"/><circle cx="88" cy="93" r="2.6"/>
-    <circle cx="38" cy="128" r="2.6"/><circle cx="48" cy="123" r="2.6"/><circle cx="58" cy="118" r="2.6"/><circle cx="68" cy="113" r="2.6"/><circle cx="78" cy="108" r="2.6"/><circle cx="88" cy="103" r="2.6"/>
+    <circle cx="38" cy="128" r="2.6"/><circle cx="48" cy="123" r="2.6"/><circle cx="58" cy="118" r="2.6"/><circle cx="68" cy="113" r="2.6"/><circle cx="78" cy="98" r="2.6"/><circle cx="88" cy="103" r="2.6"/>
   </g>
   <polygon points="36,136 96,108 156,136 96,164" fill="#c6ff42"/>
   <g transform="translate(94, 48) skewY(24)">

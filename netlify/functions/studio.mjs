@@ -12,14 +12,6 @@ function parseDataUrl(dataUrl) {
   return { mimeType, buffer, ext };
 }
 
-function dataUrlToBlob(dataUrl) {
-  const { mimeType, buffer, ext } = parseDataUrl(dataUrl);
-  return {
-    blob: new Blob([buffer], { type: mimeType }),
-    filename: `ref.${ext}`
-  };
-}
-
 async function safeParseJson(res, providerName = "Server") {
   const rawText = await res.text();
   try {
@@ -42,7 +34,6 @@ export default async (req) => {
   const binaryStore = getStore("sr1-media-studio-binary");
   const refStore = getStore("sr1-media-studio-refs");
   const publicTempStore = getStore("sr1-media-studio-public-refs");
-  const imageJobsStore = getStore("sr1-media-studio-img-jobs");
 
   // 1. Fast Binary Media Endpoint
   if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
@@ -96,7 +87,7 @@ export default async (req) => {
     }
   }
 
-  // 2. Public HTTPS Image Bridge for Video APIs
+  // 2. Public HTTPS Image Bridge for Wizzx.ai (Serves up to 16 reference images via https:// URLs)
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -141,34 +132,6 @@ export default async (req) => {
   // GET Endpoints
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
-
-    // Poll Background OpenAI Image Job Status (Prevents HTTP 504 Timeout!)
-    if (type === "image_job_status") {
-      const jobId = url.searchParams.get("job_id");
-      if (!jobId) return Response.json({ status: "failed", error: "Missing job_id" }, { status: 400 });
-
-      const job = await imageJobsStore.get(jobId, { type: "json" });
-      if (!job) {
-        return Response.json({ status: "processing" });
-      }
-      if (job.status === "completed") {
-        // Hydrate full dataUrls for immediate 0ms rendering on browser
-        const hydrated = await Promise.all(
-          (job.records || []).map(async (rec) => {
-            const bin = await binaryStore.get(rec.id, { type: "json" });
-            return {
-              ...rec,
-              url: bin?.dataUrl || rec.url
-            };
-          })
-        );
-        return Response.json({ status: "completed", records: hydrated });
-      }
-      if (job.status === "failed") {
-        return Response.json({ status: "failed", error: job.error || "Image generation failed" }, { status: 400 });
-      }
-      return Response.json({ status: "processing" });
-    }
 
     if (type === "media_data") {
       const mediaId = url.searchParams.get("id");
@@ -366,394 +329,217 @@ export default async (req) => {
         });
       }
 
-      // 1. Poll Video Task Status
+      // 1. Poll Wizzx.ai Task Status (Uses WIZZX_IMAGE_API_KEY for Image Studio, WIZZX_API_KEY for Video Studio)
       if (body.action === "poll") {
-        const provider = body.provider || (body.model === "seedance-1.5-pro" ? "wavespeed" : "wizzx");
+        let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+        rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
+        const isImagePoll = body.mode === "image";
+        const wizzxKey = isImagePoll
+          ? (process.env.WIZZX_IMAGE_API_KEY || process.env.WIZZX_API_KEY)
+          : process.env.WIZZX_API_KEY;
 
-        if (provider === "wavespeed") {
-          const wsKey = process.env.WAVESPEED_API_KEY;
-          if (!wsKey) {
-            return Response.json(
-              { error: "Netlify-তে WAVESPEED_API_KEY সেট করা নেই। Environment Variables-এ WAVESPEED_API_KEY যোগ করুন।" },
-              { status: 400 }
-            );
-          }
-
-          const pollRes = await fetch(`https://api.wavespeed.ai/api/v3/predictions/${encodeURIComponent(body.taskId)}/result`, {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${wsKey}`
-            }
-          });
-          const pollData = await safeParseJson(pollRes, "WaveSpeed");
-          const taskInfo = pollData.data || pollData;
-          const status = (taskInfo.status || "").toLowerCase();
-
-          if (status === "failed" || status === "error") {
-            return Response.json(
-              { status: "failed", error: taskInfo.error || pollData.message || "WaveSpeed generation failed." },
-              { status: 400 }
-            );
-          }
-
-          const outputs = Array.isArray(taskInfo.outputs) ? taskInfo.outputs : [];
-          if (status === "completed" || outputs.length > 0) {
-            const savedRecords = [];
-            const usedRefIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
-            for (const mediaUrl of outputs) {
-              const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-              const record = {
-                id,
-                type: "video",
-                url: mediaUrl,
-                prompt: body.prompt,
-                model: body.model || "seedance-1.5-pro",
-                meta: body.meta,
-                referenceIds: usedRefIds,
-                createdAt: Date.now()
-              };
-              await store.setJSON(id, record);
-              savedRecords.push(record);
-            }
-            return Response.json({ status: "completed", records: savedRecords });
-          }
-
-          return Response.json({ status: status || "processing", raw: pollData });
-        } else {
-          let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
-          rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
-          const wizzxKey = process.env.WIZZX_API_KEY;
-
-          if (!wizzxKey) {
-            return Response.json(
-              { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
-              { status: 400 }
-            );
-          }
-
-          const pollRes = await fetch(`${rawBase}/api/v1/task/status`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${wizzxKey}`
-            },
-            body: JSON.stringify({ task_id: body.taskId })
-          });
-          const pollData = await safeParseJson(pollRes, "Wizzx AI");
-          const taskInfo = pollData.data || pollData;
-          const status = (taskInfo.status || "").toUpperCase();
-
-          if (status === "FAILED" || status === "ERROR") {
-            return Response.json(
-              { status: "failed", error: taskInfo.error || pollData.message || "Generation failed on server." },
-              { status: 400 }
-            );
-          }
-
-          const resultUrls = Array.isArray(taskInfo.result_urls) ? taskInfo.result_urls : [];
-          const singleUrl = taskInfo.url || taskInfo.video_url || taskInfo.output?.url;
-          const finalUrls = resultUrls.length > 0 ? resultUrls : singleUrl ? [singleUrl] : [];
-
-          if (status === "SUCCEEDED" || finalUrls.length > 0) {
-            const savedRecords = [];
-            const usedRefIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
-            for (const mediaUrl of finalUrls) {
-              const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-              const record = {
-                id,
-                type: body.mode,
-                url: mediaUrl,
-                prompt: body.prompt,
-                model: body.model,
-                meta: body.meta,
-                referenceIds: usedRefIds,
-                createdAt: Date.now()
-              };
-              await store.setJSON(id, record);
-              savedRecords.push(record);
-            }
-            return Response.json({ status: "completed", records: savedRecords });
-          }
-
-          return Response.json({ status: status || "PROCESSING", raw: pollData });
-        }
-      }
-
-      // 2. Submit New Job
-      const isVideo = body.mode === "video";
-      const rawRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
-      const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
-
-      async function resolveAllRefDataUrls(limit) {
-        const resolved = [];
-        for (let i = 0; i < Math.min(Math.max(rawRefs.length, refIds.length), limit); i++) {
-          const item = rawRefs[i];
-          if (item && (item.startsWith("data:") || item.startsWith("http"))) {
-            resolved.push(item);
-          } else if (refIds[i]) {
-            const r = await refStore.get(refIds[i], { type: "json" });
-            if (r?.dataUrl) {
-              resolved.push(r.dataUrl);
-              continue;
-            }
-            const b = await binaryStore.get(refIds[i], { type: "json" });
-            if (b?.dataUrl) resolved.push(b.dataUrl);
-          }
-        }
-        return resolved;
-      }
-
-      if (isVideo) {
-        const videoModel = body.videoModel === "seedance-1.5-pro" ? "seedance-1.5-pro" : "seedance-2.0-mini";
-        const resolution = body.resolution === "720p" ? "720p" : "480p";
-        const singleRefList = await resolveAllRefDataUrls(1);
-        const hasRef = singleRefList.length > 0;
-
-        let publicImageUrls = [];
-        if (hasRef) {
-          const rawImg = singleRefList[0];
-          if (rawImg.startsWith("http://") || rawImg.startsWith("https://")) {
-            publicImageUrls = [rawImg];
-          } else {
-            const { ext } = parseDataUrl(rawImg);
-            const tempId = `vidref_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-            await publicTempStore.setJSON(tempId, { dataUrl: rawImg, createdAt: Date.now() });
-            const publicUrl = `${url.origin}/.netlify/functions/studio/img/${tempId}.${ext}`;
-            publicImageUrls = [publicUrl];
-          }
-        }
-
-        if (videoModel === "seedance-1.5-pro") {
-          const wsKey = process.env.WAVESPEED_API_KEY;
-          if (!wsKey) {
-            return Response.json(
-              { error: "Netlify-তে WAVESPEED_API_KEY সেট করা নেই। Environment Variables-এ WAVESPEED_API_KEY যোগ করুন।" },
-              { status: 400 }
-            );
-          }
-
-          const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 12);
-          const endpoint = hasRef
-            ? "https://api.wavespeed.ai/api/v3/bytedance/seedance-v1.5-pro/image-to-video"
-            : "https://api.wavespeed.ai/api/v3/bytedance/seedance-v1.5-pro/text-to-video";
-
-          const wsPayload = {
-            prompt: body.prompt,
-            duration,
-            resolution,
-            aspect_ratio: "9:16",
-            generate_audio: body.audio !== false,
-            ...(hasRef ? { image: publicImageUrls[0] } : {})
-          };
-
-          const wsRes = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${wsKey}`
-            },
-            body: JSON.stringify(wsPayload)
-          });
-          const wsData = await safeParseJson(wsRes, "WaveSpeed");
-
-          if (!wsRes.ok || (wsData.code !== undefined && wsData.code !== 200 && wsData.code !== 0)) {
-            return Response.json(
-              { error: wsData.message || wsData.error || "WaveSpeed Seedance 1.5 Pro submission failed", raw: wsData },
-              { status: wsRes.ok ? 400 : wsRes.status }
-            );
-          }
-
-          const taskId = wsData.data?.id || wsData.id;
-          if (taskId) {
-            return Response.json({
-              status: "processing",
-              provider: "wavespeed",
-              taskId,
-              meta: `1.5 Pro • ${duration}s • ${resolution} • 9:16`
-            });
-          }
-          return Response.json({ error: "WaveSpeed Task ID পাওয়া যায়নি", raw: wsData }, { status: 500 });
-        } else {
-          let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
-          rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
-          const wizzxKey = process.env.WIZZX_API_KEY;
-
-          if (!wizzxKey) {
-            return Response.json(
-              { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
-              { status: 400 }
-            );
-          }
-
-          const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
-          const payload = {
-            prompt: body.prompt,
-            type: hasRef ? "image-to-video" : "text-to-video",
-            duration,
-            resolution,
-            aspect_ratio: "9:16",
-            generate_audio: body.audio !== false,
-            ...(hasRef ? { image_urls: publicImageUrls } : {})
-          };
-
-          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${wizzxKey}`
-            },
-            body: JSON.stringify(payload)
-          });
-          const data = await safeParseJson(apiRes, "Wizzx AI");
-
-          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
-            return Response.json(
-              { error: data.message || data.error?.message || "Video submission failed", raw: data },
-              { status: apiRes.ok ? 400 : apiRes.status }
-            );
-          }
-
-          const taskId = data.data?.task_id || data.task_id;
-          if (taskId) {
-            return Response.json({
-              status: "processing",
-              provider: "wizzx",
-              taskId,
-              meta: `2.0 Mini • ${duration}s • ${resolution} • 9:16`
-            });
-          }
-          return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
-        }
-      } else {
-        // IMAGE STUDIO -> Official OpenAI API with Async Job ID tracking so HTTP 504 never breaks UI!
-        const openaiKey = process.env.OPENAI_API_KEY;
-        if (!openaiKey) {
+        if (!wizzxKey) {
           return Response.json(
-            { error: "Netlify-তে OPENAI_API_KEY সেট করা নেই। Environment Variables-এ OPENAI_API_KEY যোগ করুন।" },
+            {
+              error: isImagePoll
+                ? "Netlify-তে WIZZX_IMAGE_API_KEY সেট করা নেই। Environment Variables-এ WIZZX_IMAGE_API_KEY যোগ করুন।"
+                : "Netlify-তে WIZZX_API_KEY সেট করা নেই।"
+            },
             { status: 400 }
           );
         }
 
-        const jobId = body.clientJobId || `imgjob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await imageJobsStore.setJSON(jobId, { status: "processing", createdAt: Date.now() });
+        const pollRes = await fetch(`${rawBase}/api/v1/task/status`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${wizzxKey}`
+          },
+          body: JSON.stringify({ task_id: body.taskId })
+        });
+        const pollData = await safeParseJson(pollRes, "Wizzx AI");
+        const taskInfo = pollData.data || pollData;
+        const status = (taskInfo.status || "").toUpperCase();
 
-        try {
-          const imageRefs = await resolveAllRefDataUrls(16);
-          const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
-          // Locked strictly to gpt-image-2.6-sunburst | 1K (1024x1536 for 9:16) | low quality
-          const resolvedModel = "gpt-image-2.6-sunburst";
-          const lockedSize = "1024x1536";
-          const lockedQuality = "low";
+        if (status === "FAILED" || status === "ERROR") {
+          return Response.json(
+            { status: "failed", error: taskInfo.error || pollData.message || "Generation failed on Wizzx AI." },
+            { status: 400 }
+          );
+        }
 
-          let finalPrompt = body.prompt;
-          if (body.strictPrompt !== false) {
-            finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
-          }
+        const resultUrls = Array.isArray(taskInfo.result_urls) ? taskInfo.result_urls : [];
+        const singleUrl = taskInfo.url || taskInfo.video_url || taskInfo.image_url || taskInfo.output?.url;
+        const finalUrls = resultUrls.length > 0 ? resultUrls : singleUrl ? [singleUrl] : [];
 
-          let openaiData;
-          if (imageRefs.length > 0) {
-            const formData = new FormData();
-            formData.append("model", resolvedModel);
-            formData.append("prompt", finalPrompt);
-            formData.append("n", String(batchCount));
-            formData.append("size", lockedSize);
-            formData.append("quality", lockedQuality);
-
-            imageRefs.forEach((dataUrl, idx) => {
-              const { blob, filename } = dataUrlToBlob(dataUrl);
-              formData.append("image[]", blob, `ref_${idx + 1}_${filename}`);
-            });
-
-            const oaiRes = await fetch("https://api.openai.com/v1/images/edits", {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${openaiKey}`
-              },
-              body: formData
-            });
-            openaiData = await safeParseJson(oaiRes, "OpenAI Image Edit");
-
-            if (!oaiRes.ok) {
-              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Edit failed`;
-              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
-              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
-            }
-          } else {
-            const oaiRes = await fetch("https://api.openai.com/v1/images/generations", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${openaiKey}`
-              },
-              body: JSON.stringify({
-                model: resolvedModel,
-                prompt: finalPrompt,
-                n: batchCount,
-                size: lockedSize,
-                quality: lockedQuality
-              })
-            });
-            openaiData = await safeParseJson(oaiRes, "OpenAI Image Generation");
-
-            if (!oaiRes.ok) {
-              const errMsg = openaiData.error?.message || `OpenAI ${resolvedModel} Generation failed`;
-              await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
-              return Response.json({ error: errMsg, raw: openaiData }, { status: oaiRes.status });
-            }
-          }
-
-          const imagesList = Array.isArray(openaiData.data) ? openaiData.data : [];
-          if (imagesList.length === 0) {
-            const errMsg = "OpenAI থেকে কোনো ইমেজ পাওয়া যায়নি।";
-            await imageJobsStore.setJSON(jobId, { status: "failed", error: errMsg });
-            return Response.json({ error: errMsg }, { status: 500 });
-          }
-
+        if (status === "SUCCEEDED" || finalUrls.length > 0) {
           const savedRecords = [];
-          const lightweightRecords = [];
-          for (const item of imagesList) {
-            const rawDataUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
-            if (!rawDataUrl) continue;
-
+          const usedRefIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
+          for (const mediaUrl of finalUrls) {
             const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-            const lightweightUrl = rawDataUrl.startsWith("data:")
-              ? `/.netlify/functions/studio/media/${id}.png`
-              : rawDataUrl;
-
-            if (rawDataUrl.startsWith("data:")) {
-              await binaryStore.setJSON(id, { dataUrl: rawDataUrl });
-            }
-
             const record = {
               id,
-              type: "image",
-              url: lightweightUrl,
+              type: body.mode,
+              url: mediaUrl,
               prompt: body.prompt,
-              model: resolvedModel,
-              meta: `9:16 • 1K • Low • ${resolvedModel}${imageRefs.length ? " • " + imageRefs.length + " Refs" : ""}`,
-              referenceIds: refIds.slice(0, 16),
+              model: body.model,
+              meta: body.meta,
+              referenceIds: usedRefIds,
               createdAt: Date.now()
             };
             await store.setJSON(id, record);
-            lightweightRecords.push(record);
-            savedRecords.push({
-              ...record,
-              url: rawDataUrl
-            });
+            savedRecords.push(record);
+          }
+          return Response.json({ status: "completed", records: savedRecords });
+        }
+
+        return Response.json({ status: status || "PROCESSING", raw: pollData });
+      }
+
+      // 2. Submit New Job (100% Wizzx.ai for both Image & Video)
+      const isVideo = body.mode === "video";
+      const rawRefs = Array.isArray(body.referenceImages) ? body.referenceImages : [];
+      const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
+
+      async function resolveAllRefPublicUrls(limit) {
+        const publicUrls = [];
+        const totalSlots = Math.min(Math.max(rawRefs.length, refIds.length), limit);
+        for (let i = 0; i < totalSlots; i++) {
+          let dataOrHttp = "";
+          const item = rawRefs[i];
+          if (item && (item.startsWith("data:") || item.startsWith("http"))) {
+            dataOrHttp = item;
+          } else if (refIds[i]) {
+            const r = await refStore.get(refIds[i], { type: "json" });
+            if (r?.dataUrl) {
+              dataOrHttp = r.dataUrl;
+            } else {
+              const b = await binaryStore.get(refIds[i], { type: "json" });
+              if (b?.dataUrl) dataOrHttp = b.dataUrl;
+            }
+          }
+          if (!dataOrHttp) continue;
+
+          if (dataOrHttp.startsWith("http://") || dataOrHttp.startsWith("https://")) {
+            publicUrls.push(dataOrHttp);
+          } else {
+            const { ext } = parseDataUrl(dataOrHttp);
+            const tempId = `pubref_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 8)}`;
+            await publicTempStore.setJSON(tempId, { dataUrl: dataOrHttp, createdAt: Date.now() });
+            publicUrls.push(`${url.origin}/.netlify/functions/studio/img/${tempId}.${ext}`);
+          }
+        }
+        return publicUrls;
+      }
+
+      let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
+      rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
+
+      if (isVideo) {
+        // VIDEO STUDIO -> Wizzx.ai Seedance 2.0 Mini (uses WIZZX_API_KEY)
+        const wizzxKey = process.env.WIZZX_API_KEY;
+        if (!wizzxKey) {
+          return Response.json(
+            { error: "Netlify-তে WIZZX_API_KEY সেট করা নেই।" },
+            { status: 400 }
+          );
+        }
+
+        const publicImageUrls = await resolveAllRefPublicUrls(1);
+        const hasRef = publicImageUrls.length > 0;
+        const resolution = body.resolution === "720p" ? "720p" : "480p";
+        const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
+
+        const payload = {
+          prompt: body.prompt,
+          type: hasRef ? "image-to-video" : "text-to-video",
+          duration,
+          resolution,
+          aspect_ratio: "9:16",
+          generate_audio: body.audio !== false,
+          ...(hasRef ? { image_urls: publicImageUrls } : {})
+        };
+
+        const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${wizzxKey}`
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await safeParseJson(apiRes, "Wizzx AI");
+
+        if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+          return Response.json(
+            { error: data.message || data.error?.message || "Video submission failed", raw: data },
+            { status: apiRes.ok ? 400 : apiRes.status }
+          );
+        }
+
+        const taskId = data.data?.task_id || data.task_id;
+        if (taskId) {
+          return Response.json({
+            status: "processing",
+            taskId,
+            meta: `2.0 Mini • ${duration}s • ${resolution} • 9:16`
+          });
+        }
+        return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
+      } else {
+        // IMAGE STUDIO -> Wizzx.ai GPT Image 2.6 Sunburst (uses dedicated WIZZX_IMAGE_API_KEY)
+        const wizzxImageKey = process.env.WIZZX_IMAGE_API_KEY || process.env.WIZZX_API_KEY;
+        if (!wizzxImageKey) {
+          return Response.json(
+            { error: "Netlify-তে WIZZX_IMAGE_API_KEY সেট করা নেই। Environment Variables-এ WIZZX_IMAGE_API_KEY যোগ করুন।" },
+            { status: 400 }
+          );
+        }
+
+        const publicImageUrls = await resolveAllRefPublicUrls(16);
+        const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
+
+        let finalPrompt = body.prompt;
+        if (body.strictPrompt !== false) {
+          finalPrompt = `${body.prompt}\n\n[Strict Visual Adherence: Follow every clothing type, collar, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity.]`;
+        }
+
+        const submitPromises = Array.from({ length: batchCount }, async () => {
+          const wizzxPayload = {
+            prompt: finalPrompt,
+            version: "sunburst",
+            aspect_ratio: "9:16",
+            resolution: "1K",
+            quality: "medium",
+            ...(publicImageUrls.length > 0 ? { image_urls: publicImageUrls } : {})
+          };
+
+          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/gpt-image-2.6`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${wizzxImageKey}`
+            },
+            body: JSON.stringify(wizzxPayload)
+          });
+          const data = await safeParseJson(apiRes, "Wizzx Image API");
+
+          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+            throw new Error(data.message || data.error?.message || "Wizzx Image submission failed");
           }
 
-          // Mark job completed in store so even if Netlify gateway timed out at 26s, client polling retrieves it seamlessly!
-          await imageJobsStore.setJSON(jobId, {
-            status: "completed",
-            records: lightweightRecords,
-            completedAt: Date.now()
-          });
+          const tid = data.data?.task_id || data.task_id;
+          if (!tid) throw new Error("Wizzx Image Task ID পাওয়া যায়নি");
+          return tid;
+        });
 
-          return Response.json({ status: "completed", jobId, records: savedRecords });
-        } catch (innerErr) {
-          await imageJobsStore.setJSON(jobId, { status: "failed", error: innerErr.message });
-          throw innerErr;
-        }
+        const taskIds = await Promise.all(submitPromises);
+
+        return Response.json({
+          status: "processing",
+          taskIds,
+          meta: `9:16 • 1K • Medium • gpt-image-2.6-sunburst${publicImageUrls.length ? " • " + publicImageUrls.length + " Refs" : ""}`
+        });
       }
     } catch (err) {
       return Response.json({ error: err.message }, { status: 500 });
