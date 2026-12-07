@@ -20,6 +20,20 @@ function dataUrlToBlob(dataUrl) {
   };
 }
 
+// Convert any external HTTP/HTTPS image URL (e.g. legacy Wizzx.ai URLs) into a Data URL so it never fails or gets skipped!
+async function fetchExternalUrlToDataUrl(imageUrl) {
+  try {
+    const res = await fetch(imageUrl);
+    if (!res.ok) return null;
+    const contentType = res.headers.get("content-type") || "image/png";
+    const arrayBuffer = await res.arrayBuffer();
+    const base64 = Buffer.from(arrayBuffer).toString("base64");
+    return `data:${contentType};base64,${base64}`;
+  } catch {
+    return null;
+  }
+}
+
 async function safeParseJson(res, providerName = "Server") {
   const rawText = await res.text();
   try {
@@ -44,7 +58,7 @@ export default async (req) => {
   const publicTempStore = getStore("sr1-media-studio-public-refs");
   const imageJobsStore = getStore("sr1-media-studio-img-jobs");
 
-  // 1. Fast Binary Media Endpoint
+  // 1. Fast Binary Media Endpoint (Serves local binary, ref images, AND proxies external HTTP URLs with Content-Disposition attachment support!)
   if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
     try {
       let mediaId = url.searchParams.get("media_id");
@@ -54,38 +68,61 @@ export default async (req) => {
       }
       if (!mediaId) return new Response("Missing media ID", { status: 400 });
 
+      const isDownload = url.searchParams.get("dl") === "1";
+
       const binRecord = await binaryStore.get(mediaId, { type: "json" });
       if (binRecord && binRecord.dataUrl) {
-        const { mimeType, buffer } = parseDataUrl(binRecord.dataUrl);
+        const { mimeType, buffer, ext } = parseDataUrl(binRecord.dataUrl);
         return new Response(buffer, {
           status: 200,
           headers: {
             "Content-Type": mimeType,
-            "Cache-Control": "public, max-age=31536000, immutable"
+            "Cache-Control": "public, max-age=31536000, immutable",
+            ...(isDownload ? { "Content-Disposition": `attachment; filename="sr1_${mediaId}.${ext}"` } : {})
           }
         });
       }
 
       const legacyRecord = await store.get(mediaId, { type: "json" });
-      if (legacyRecord && legacyRecord.url && legacyRecord.url.startsWith("data:")) {
-        const { mimeType, buffer } = parseDataUrl(legacyRecord.url);
-        return new Response(buffer, {
-          status: 200,
-          headers: {
-            "Content-Type": mimeType,
-            "Cache-Control": "public, max-age=31536000, immutable"
+      if (legacyRecord && legacyRecord.url) {
+        if (legacyRecord.url.startsWith("data:")) {
+          const { mimeType, buffer, ext } = parseDataUrl(legacyRecord.url);
+          return new Response(buffer, {
+            status: 200,
+            headers: {
+              "Content-Type": mimeType,
+              "Cache-Control": "public, max-age=31536000, immutable",
+              ...(isDownload ? { "Content-Disposition": `attachment; filename="sr1_${mediaId}.${ext}"` } : {})
+            }
+          });
+        } else if (legacyRecord.url.startsWith("http://") || legacyRecord.url.startsWith("https://")) {
+          // Proxy external URL through same-origin endpoint so browser downloads directly instead of opening a new tab!
+          const upstream = await fetch(legacyRecord.url);
+          if (upstream.ok) {
+            const contentType = upstream.headers.get("content-type") || (legacyRecord.type === "video" ? "video/mp4" : "image/png");
+            const ext = legacyRecord.type === "video" ? "mp4" : "png";
+            const buf = Buffer.from(await upstream.arrayBuffer());
+            return new Response(buf, {
+              status: 200,
+              headers: {
+                "Content-Type": contentType,
+                "Cache-Control": "public, max-age=86400",
+                ...(isDownload ? { "Content-Disposition": `attachment; filename="sr1_${mediaId}.${ext}"` } : {})
+              }
+            });
           }
-        });
+        }
       }
 
       const refRecord = await refStore.get(mediaId, { type: "json" });
       if (refRecord && refRecord.dataUrl) {
-        const { mimeType, buffer } = parseDataUrl(refRecord.dataUrl);
+        const { mimeType, buffer, ext } = parseDataUrl(refRecord.dataUrl);
         return new Response(buffer, {
           status: 200,
           headers: {
             "Content-Type": mimeType,
-            "Cache-Control": "public, max-age=31536000, immutable"
+            "Cache-Control": "public, max-age=31536000, immutable",
+            ...(isDownload ? { "Content-Disposition": `attachment; filename="sr1_${mediaId}.${ext}"` } : {})
           }
         });
       }
@@ -138,6 +175,30 @@ export default async (req) => {
     return Response.json({ verified: true });
   }
 
+  // Helper to resolve ANY stored media ID (binaryStore, refStore, OR external HTTP URL in main store) into a valid Data URL!
+  async function resolveStoredIdToDataUrl(id) {
+    if (!id) return null;
+    const r = await refStore.get(id, { type: "json" });
+    if (r?.dataUrl) return r.dataUrl;
+
+    const b = await binaryStore.get(id, { type: "json" });
+    if (b?.dataUrl) return b.dataUrl;
+
+    const s = await store.get(id, { type: "json" });
+    if (s?.url) {
+      if (s.url.startsWith("data:")) return s.url;
+      if (s.url.startsWith("http://") || s.url.startsWith("https://")) {
+        const fetchedDataUrl = await fetchExternalUrlToDataUrl(s.url);
+        if (fetchedDataUrl) {
+          // Cache into binaryStore so future lookups are 0ms!
+          await binaryStore.setJSON(id, { dataUrl: fetchedDataUrl }).catch(() => {});
+          return fetchedDataUrl;
+        }
+      }
+    }
+    return null;
+  }
+
   // GET Endpoints
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
@@ -172,15 +233,8 @@ export default async (req) => {
     if (type === "media_data") {
       const mediaId = url.searchParams.get("id");
       if (!mediaId) return Response.json({ error: "Missing id" }, { status: 400 });
-      const binRecord = await binaryStore.get(mediaId, { type: "json" });
-      if (binRecord && binRecord.dataUrl) {
-        return Response.json({ dataUrl: binRecord.dataUrl });
-      }
-      const legacyRecord = await store.get(mediaId, { type: "json" });
-      if (legacyRecord && legacyRecord.url) {
-        return Response.json({ dataUrl: legacyRecord.url });
-      }
-      return Response.json({ dataUrl: null });
+      const resolvedDataUrl = await resolveStoredIdToDataUrl(mediaId);
+      return Response.json({ dataUrl: resolvedDataUrl });
     }
 
     // Return full reference items (id, name, dataUrl) in exact serial order for Reuse Prompt!
@@ -199,9 +253,9 @@ export default async (req) => {
             if (r?.dataUrl) {
               return { id: rid, name: r.name || `Reference #${idx + 1}`, dataUrl: r.dataUrl };
             }
-            const b = await binaryStore.get(rid, { type: "json" });
-            if (b?.dataUrl) {
-              return { id: rid, name: `Generated #${idx + 1}`, dataUrl: b.dataUrl };
+            const fallbackDataUrl = await resolveStoredIdToDataUrl(rid);
+            if (fallbackDataUrl) {
+              return { id: rid, name: `Generated #${idx + 1}`, dataUrl: fallbackDataUrl };
             }
             return null;
           })
@@ -260,6 +314,7 @@ export default async (req) => {
           const item = await store.get(b.key, { type: "json" });
           if (!item) return null;
 
+          // Serve ALL gallery items (both data: and legacy external URLs) via our fast same-origin media endpoint!
           let cleanUrl = item.url || "";
           if (cleanUrl.startsWith("data:")) {
             cleanUrl = `/.netlify/functions/studio/media/${item.id}.png`;
@@ -443,7 +498,7 @@ export default async (req) => {
       const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
       const clientRefNames = Array.isArray(body.referenceNames) ? body.referenceNames : [];
 
-      // Strictly preserve exact 1-to-1 serial order AND retrieve saved character names from refStore!
+      // Strictly preserve exact 1-to-1 serial order AND resolve ANY reference source (dataUrl, refStore, binaryStore, OR external HTTP URL in main store)!
       async function resolveAllRefEntries(limit) {
         const resolved = [];
         const total = Math.min(Math.max(rawRefs.length, refIds.length), limit);
@@ -452,9 +507,18 @@ export default async (req) => {
           const rid = refIds[i];
           const fallbackName = (clientRefNames[i] || `Character #${i + 1}`).trim();
 
-          if (item && (item.startsWith("data:") || item.startsWith("http"))) {
+          if (item && item.startsWith("data:")) {
             resolved.push({ dataUrl: item, name: fallbackName, index: i + 1, id: rid || "" });
-          } else if (rid) {
+            continue;
+          }
+          if (item && (item.startsWith("http://") || item.startsWith("https://"))) {
+            const fetched = await fetchExternalUrlToDataUrl(item);
+            if (fetched) {
+              resolved.push({ dataUrl: fetched, name: fallbackName, index: i + 1, id: rid || "" });
+              continue;
+            }
+          }
+          if (rid) {
             const r = await refStore.get(rid, { type: "json" });
             if (r?.dataUrl) {
               resolved.push({
@@ -465,10 +529,10 @@ export default async (req) => {
               });
               continue;
             }
-            const b = await binaryStore.get(rid, { type: "json" });
-            if (b?.dataUrl) {
+            const resolvedFromStore = await resolveStoredIdToDataUrl(rid);
+            if (resolvedFromStore) {
               resolved.push({
-                dataUrl: b.dataUrl,
+                dataUrl: resolvedFromStore,
                 name: fallbackName,
                 index: i + 1,
                 id: rid
@@ -548,7 +612,6 @@ export default async (req) => {
         return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
         // IMAGE STUDIO -> Imagen Art Style Interleaved Reference Ordering via OpenAI Responses API
-        // NOTE: Do NOT pass 'input_fidelity' because 'gpt-image-2.5-sunburst' rejects it!
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -590,7 +653,6 @@ export default async (req) => {
             finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
-          // Helper 1: Interleaved Responses API call (without unsupported input_fidelity parameter)
           async function generateOneViaResponsesApi() {
             const contentBlocks = [];
             for (const entry of refEntries) {
@@ -648,7 +710,6 @@ export default async (req) => {
             return `data:image/png;base64,${imgCall.result}`;
           }
 
-          // Helper 2: Fallback Images API (also without unsupported input_fidelity parameter)
           async function generateBatchViaImagesApi() {
             let openaiData;
             if (refEntries.length > 0) {
@@ -723,7 +784,6 @@ export default async (req) => {
             return Response.json({ error: errMsg }, { status: 500 });
           }
 
-          // Persist every resolved reference image so "Reuse Prompt" ALWAYS restores all 1..N images in exact serial order!
           const persistedRefIds = [];
           for (const entry of refEntries) {
             if (entry.id && (entry.id.startsWith("ref_") || entry.id.startsWith("media_"))) {

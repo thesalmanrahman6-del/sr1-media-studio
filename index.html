@@ -69,10 +69,10 @@
         <span id="previewMetaText" class="text-[11px] font-mono text-zinc-400 hidden sm:inline"></span>
       </div>
       <div class="flex items-center gap-2">
-        <a id="previewDownloadBtn" href="#" download="sr1_media.png" target="_blank"
-          class="text-xs font-extrabold px-4 py-1.5 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition">
+        <button id="previewDownloadBtn" type="button" onclick="downloadMediaFile(this.dataset.mediaId)"
+          class="text-xs font-extrabold px-4 py-1.5 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition cursor-pointer">
           Download
-        </a>
+        </button>
         <button type="button" onclick="closePreviewModal()"
           class="w-9 h-9 rounded-xl bg-zinc-900 hover:bg-rose-600 border border-zinc-700 text-white text-sm font-bold flex items-center justify-center transition cursor-pointer"
           title="Close Preview (Esc)">
@@ -1178,6 +1178,33 @@
       throw new Error("Rendering timed out. Click Sync in a moment.");
     }
 
+    function downloadMediaFile(id) {
+      const item = allItemsCache.find((x) => String(x.id) === String(id));
+      if (!item) return;
+      const isVid = item.type === "video";
+      const ext = isVid ? "mp4" : "png";
+      const filename = `sr1_${item.id}.${ext}`;
+
+      if (item.url && item.url.startsWith("data:")) {
+        const a = document.createElement("a");
+        a.href = item.url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
+
+      // Same-origin binary attachment endpoint guarantees 100% direct download (never opens a blank/external tab!)
+      const dlUrl = `/.netlify/functions/studio/media/${encodeURIComponent(item.id)}.${ext}?dl=1`;
+      const a = document.createElement("a");
+      a.href = dlUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
     async function deleteItem(id) {
       if (!confirm("Delete this item permanently?")) return;
       await fetch("/.netlify/functions/studio", {
@@ -1441,10 +1468,10 @@
                 }
               </div>
               <div class="flex items-center justify-between gap-1.5">
-                <a href="${item.url}" download="sr1_${item.id}.${item.type === 'video' ? 'mp4' : 'png'}" target="_blank"
-                  class="flex-1 text-center text-[11px] font-extrabold px-3 py-1 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition">
+                <button type="button" onclick="downloadMediaFile('${item.id}')"
+                  class="flex-1 text-center text-[11px] font-extrabold px-3 py-1 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition cursor-pointer">
                   Download
-                </a>
+                </button>
                 <button onclick="deleteItem('${item.id}')" class="text-[11px] px-2.5 py-1 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white transition cursor-pointer">
                   ✕
                 </button>
@@ -1474,8 +1501,7 @@
       badge.textContent = isVid ? "🎬 9:16 Video Preview" : "🖼️ 9:16 Image Preview";
       metaEl.textContent = item.meta || "9:16";
       promptEl.textContent = item.prompt || "";
-      dlBtn.href = item.url;
-      dlBtn.download = `sr1_${item.id}.${isVid ? "mp4" : "png"}`;
+      dlBtn.dataset.mediaId = item.id;
 
       if (isVid) {
         container.innerHTML = `
