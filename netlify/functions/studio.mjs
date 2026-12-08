@@ -1,14 +1,14 @@
 import { getStore } from "@netlify/blobs";
 
 function parseDataUrl(dataUrl) {
-  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+  const match = dataUrl.match(/^data:([a-zA-Z0-9+.-]+\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
   if (!match) {
-    throw new Error("Invalid reference image format.");
+    throw new Error("Invalid media data URL format.");
   }
   const mimeType = match[1];
   const base64Data = match[2];
   const buffer = Buffer.from(base64Data, "base64");
-  const ext = (mimeType.split("/")[1] || "png").replace("jpeg", "jpg");
+  let ext = (mimeType.split("/")[1] || "bin").replace("jpeg", "jpg").replace("mpeg", "mp3").replace("x-wav", "wav");
   return { mimeType, buffer, ext };
 }
 
@@ -20,7 +20,6 @@ function dataUrlToBlob(dataUrl) {
   };
 }
 
-// Convert any external HTTP/HTTPS image URL (e.g. legacy Wizzx.ai URLs) into a Data URL so it never fails or gets skipped!
 async function fetchExternalUrlToDataUrl(imageUrl) {
   try {
     const res = await fetch(imageUrl);
@@ -58,7 +57,7 @@ export default async (req) => {
   const publicTempStore = getStore("sr1-media-studio-public-refs");
   const imageJobsStore = getStore("sr1-media-studio-img-jobs");
 
-  // 1. Fast Binary Media Endpoint (Serves local binary, ref images, AND proxies external HTTP URLs with Content-Disposition attachment support!)
+  // 1. Fast Binary Media Endpoint
   if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
     try {
       let mediaId = url.searchParams.get("media_id");
@@ -96,7 +95,6 @@ export default async (req) => {
             }
           });
         } else if (legacyRecord.url.startsWith("http://") || legacyRecord.url.startsWith("https://")) {
-          // Proxy external URL through same-origin endpoint so browser downloads directly instead of opening a new tab!
           const upstream = await fetch(legacyRecord.url);
           if (upstream.ok) {
             const contentType = upstream.headers.get("content-type") || (legacyRecord.type === "video" ? "video/mp4" : "image/png");
@@ -133,7 +131,7 @@ export default async (req) => {
     }
   }
 
-  // 2. Public HTTPS Image Bridge for Wizzx.ai Video API
+  // 2. Public HTTPS Media Bridge for Wizzx.ai Video API (Supports images AND audio files!)
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -141,11 +139,11 @@ export default async (req) => {
         const lastPart = url.pathname.split("/img/")[1] || "";
         imgId = lastPart.replace(/\.[a-zA-Z0-9]+$/, "");
       }
-      if (!imgId) return new Response("Missing image ID", { status: 400 });
+      if (!imgId) return new Response("Missing media ID", { status: 400 });
 
       const record = await publicTempStore.get(imgId, { type: "json" });
       if (!record || !record.dataUrl) {
-        return new Response("Image not found", { status: 404 });
+        return new Response("Media not found", { status: 404 });
       }
       const { mimeType, buffer } = parseDataUrl(record.dataUrl);
       return new Response(buffer, {
@@ -156,7 +154,7 @@ export default async (req) => {
         }
       });
     } catch (err) {
-      return new Response("Error serving image: " + err.message, { status: 500 });
+      return new Response("Error serving media: " + err.message, { status: 500 });
     }
   }
 
@@ -175,7 +173,6 @@ export default async (req) => {
     return Response.json({ verified: true });
   }
 
-  // Helper to resolve ANY stored media ID (binaryStore, refStore, OR external HTTP URL in main store) into a valid Data URL!
   async function resolveStoredIdToDataUrl(id) {
     if (!id) return null;
     const r = await refStore.get(id, { type: "json" });
@@ -190,7 +187,6 @@ export default async (req) => {
       if (s.url.startsWith("http://") || s.url.startsWith("https://")) {
         const fetchedDataUrl = await fetchExternalUrlToDataUrl(s.url);
         if (fetchedDataUrl) {
-          // Cache into binaryStore so future lookups are 0ms!
           await binaryStore.setJSON(id, { dataUrl: fetchedDataUrl }).catch(() => {});
           return fetchedDataUrl;
         }
@@ -199,11 +195,25 @@ export default async (req) => {
     return null;
   }
 
+  // Helper to stage a single Data URL or HTTP URL into a public HTTPS URL for Wizzx.ai
+  async function stageMediaToPublicUrl(rawMedia, prefix = "vidref") {
+    if (!rawMedia) return null;
+    if (rawMedia.startsWith("http://") || rawMedia.startsWith("https://")) {
+      return rawMedia;
+    }
+    if (rawMedia.startsWith("data:")) {
+      const { ext } = parseDataUrl(rawMedia);
+      const tempId = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      await publicTempStore.setJSON(tempId, { dataUrl: rawMedia, createdAt: Date.now() });
+      return `${url.origin}/.netlify/functions/studio/img/${tempId}.${ext}`;
+    }
+    return null;
+  }
+
   // GET Endpoints
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
 
-    // Poll Background OpenAI Image Job Status
     if (type === "image_job_status") {
       const jobId = url.searchParams.get("job_id");
       if (!jobId) return Response.json({ status: "failed", error: "Missing job_id" }, { status: 400 });
@@ -237,7 +247,6 @@ export default async (req) => {
       return Response.json({ dataUrl: resolvedDataUrl });
     }
 
-    // Return full reference items (id, name, dataUrl) in exact serial order for Reuse Prompt!
     if (type === "item_refs") {
       const itemId = url.searchParams.get("id");
       if (!itemId) return Response.json({ refs: [], referenceImages: [] });
@@ -314,7 +323,6 @@ export default async (req) => {
           const item = await store.get(b.key, { type: "json" });
           if (!item) return null;
 
-          // Serve ALL gallery items (both data: and legacy external URLs) via our fast same-origin media endpoint!
           let cleanUrl = item.url || "";
           if (cleanUrl.startsWith("data:")) {
             cleanUrl = `/.netlify/functions/studio/media/${item.id}.png`;
@@ -498,7 +506,6 @@ export default async (req) => {
       const refIds = Array.isArray(body.referenceIds) ? body.referenceIds : [];
       const clientRefNames = Array.isArray(body.referenceNames) ? body.referenceNames : [];
 
-      // Strictly preserve exact 1-to-1 serial order AND resolve ANY reference source (dataUrl, refStore, binaryStore, OR external HTTP URL in main store)!
       async function resolveAllRefEntries(limit) {
         const resolved = [];
         const total = Math.min(Math.max(rawRefs.length, refIds.length), limit);
@@ -544,7 +551,7 @@ export default async (req) => {
       }
 
       if (isVideo) {
-        // VIDEO STUDIO -> Wizzx.ai Seedance 2.0 Mini
+        // VIDEO STUDIO -> Wizzx.ai (Default: minimax-h3 @ 768p up to 30s | Secondary: seedance-2.0-mini)
         let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
         rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
         const wizzxKey = process.env.WIZZX_API_KEY;
@@ -556,62 +563,126 @@ export default async (req) => {
           );
         }
 
-        const singleRefList = await resolveAllRefEntries(1);
-        const hasRef = singleRefList.length > 0;
-        let publicImageUrls = [];
-        if (hasRef) {
-          const rawImg = singleRefList[0].dataUrl;
-          if (rawImg.startsWith("http://") || rawImg.startsWith("https://")) {
-            publicImageUrls = [rawImg];
-          } else {
-            const { ext } = parseDataUrl(rawImg);
-            const tempId = `vidref_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-            await publicTempStore.setJSON(tempId, { dataUrl: rawImg, createdAt: Date.now() });
-            publicImageUrls = [`${url.origin}/.netlify/functions/studio/img/${tempId}.${ext}`];
+        const videoModel = body.videoModel === "seedance-2.0-mini" ? "seedance-2.0-mini" : "minimax-h3";
+
+        if (videoModel === "minimax-h3") {
+          // Resolve the 3 dedicated MiniMax-H3 reference inputs:
+          // 1. Reference First Frame (firstFrameDataUrl / firstFrameId)
+          // 2. Reference Image / Subject (subjectImageDataUrl / subjectImageId)
+          // 3. Reference Audio (audioDataUrl)
+          let rawFirstFrame = body.firstFrameDataUrl || "";
+          if (!rawFirstFrame && body.firstFrameId) {
+            rawFirstFrame = await resolveStoredIdToDataUrl(body.firstFrameId);
           }
-        }
+          let rawRefImage = body.subjectImageDataUrl || "";
+          if (!rawRefImage && body.subjectImageId) {
+            rawRefImage = await resolveStoredIdToDataUrl(body.subjectImageId);
+          }
+          const rawRefAudio = body.audioDataUrl || "";
 
-        const resolution = body.resolution === "720p" ? "720p" : "480p";
-        const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
+          const [firstFrameUrl, refImageUrl, refAudioUrl] = await Promise.all([
+            stageMediaToPublicUrl(rawFirstFrame, "h3frame"),
+            stageMediaToPublicUrl(rawRefImage, "h3refimg"),
+            stageMediaToPublicUrl(rawRefAudio, "h3audio")
+          ]);
 
-        const payload = {
-          prompt: body.prompt,
-          type: hasRef ? "image-to-video" : "text-to-video",
-          duration,
-          resolution,
-          aspect_ratio: "9:16",
-          generate_audio: body.audio !== false,
-          ...(hasRef ? { image_urls: publicImageUrls } : {})
-        };
+          const duration = Math.min(Math.max(Number(body.duration) || 6, 4), 30);
+          const resolution = "768p";
 
-        const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${wizzxKey}`
-          },
-          body: JSON.stringify(payload)
-        });
-        const data = await safeParseJson(apiRes, "Wizzx AI");
+          const h3Payload = {
+            prompt: body.prompt,
+            duration,
+            resolution,
+            aspect_ratio: "9:16",
+            generate_audio: body.audio !== false,
+            ...(firstFrameUrl ? { first_frame_image: firstFrameUrl, image_url: firstFrameUrl } : {}),
+            ...(refImageUrl ? { reference_image: refImageUrl, subject_reference: refImageUrl, image_urls: [refImageUrl] } : {}),
+            ...(refAudioUrl ? { reference_audio: refAudioUrl, audio_url: refAudioUrl } : {})
+          };
 
-        if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
-          return Response.json(
-            { error: data.message || data.error?.message || "Video submission failed", raw: data },
-            { status: apiRes.ok ? 400 : apiRes.status }
-          );
-        }
-
-        const taskId = data.data?.task_id || data.task_id;
-        if (taskId) {
-          return Response.json({
-            status: "processing",
-            taskId,
-            meta: `2.0 Mini • ${duration}s • ${resolution} • 9:16`
+          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/minimax-h3`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${wizzxKey}`
+            },
+            body: JSON.stringify(h3Payload)
           });
+          const data = await safeParseJson(apiRes, "Wizzx AI (MiniMax-H3)");
+
+          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+            return Response.json(
+              { error: data.message || data.error?.message || "MiniMax-H3 submission failed", raw: data },
+              { status: apiRes.ok ? 400 : apiRes.status }
+            );
+          }
+
+          const taskId = data.data?.task_id || data.task_id;
+          if (taskId) {
+            const refTags = [
+              firstFrameUrl ? "1st Frame" : "",
+              refImageUrl ? "Ref Img" : "",
+              refAudioUrl ? "Ref Audio" : ""
+            ].filter(Boolean);
+            return Response.json({
+              status: "processing",
+              taskId,
+              meta: `MiniMax-H3 • ${duration}s • ${resolution} • 9:16${refTags.length ? " • " + refTags.join("+") : ""}`
+            });
+          }
+          return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
+        } else {
+          // Secondary Option: Wizzx.ai Seedance 2.0 Mini
+          const singleRefList = await resolveAllRefEntries(1);
+          const hasRef = singleRefList.length > 0;
+          let publicImageUrls = [];
+          if (hasRef) {
+            const staged = await stageMediaToPublicUrl(singleRefList[0].dataUrl, "vidref");
+            if (staged) publicImageUrls = [staged];
+          }
+
+          const resolution = body.resolution === "720p" ? "720p" : "480p";
+          const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
+
+          const payload = {
+            prompt: body.prompt,
+            type: hasRef ? "image-to-video" : "text-to-video",
+            duration,
+            resolution,
+            aspect_ratio: "9:16",
+            generate_audio: body.audio !== false,
+            ...(hasRef ? { image_urls: publicImageUrls } : {})
+          };
+
+          const apiRes = await fetch(`${rawBase}/api/v1/task/submit/seedance-2.0-mini`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${wizzxKey}`
+            },
+            body: JSON.stringify(payload)
+          });
+          const data = await safeParseJson(apiRes, "Wizzx AI");
+
+          if (!apiRes.ok || (data.code !== undefined && data.code !== 0)) {
+            return Response.json(
+              { error: data.message || data.error?.message || "Video submission failed", raw: data },
+              { status: apiRes.ok ? 400 : apiRes.status }
+            );
+          }
+
+          const taskId = data.data?.task_id || data.task_id;
+          if (taskId) {
+            return Response.json({
+              status: "processing",
+              taskId,
+              meta: `2.0 Mini • ${duration}s • ${resolution} • 9:16`
+            });
+          }
+          return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         }
-        return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
       } else {
-        // IMAGE STUDIO -> Imagen Art Style Interleaved Reference Ordering via OpenAI Responses API
+        // IMAGE STUDIO -> Imagen Art Style Interleaved Reference Ordering via OpenAI Responses API (UNCHANGED!)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(

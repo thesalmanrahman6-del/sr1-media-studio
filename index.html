@@ -240,8 +240,74 @@
           </div>
         </div>
 
-        <!-- Serial Reference Image Strip -->
+        <!-- Serial Reference Image Strip (Image Studio & Seedance 2.0 Mini) -->
         <div id="refGrid" class="hidden flex items-center gap-2 overflow-x-auto pb-1 px-1"></div>
+
+        <!-- MiniMax-H3 Dedicated 3 Reference Slots: First Frame | Reference Image | Reference Audio -->
+        <div id="h3RefSlotsBar" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2 px-1">
+          <!-- Slot 1: Reference First Frame -->
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111111] border border-zinc-800 hover:border-[#c6ff42]/50 px-2.5 py-1.5 transition">
+            <input type="file" id="h3FirstFrameInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleH3SlotFile(event, 'firstFrame')" />
+            <div onclick="document.getElementById('h3FirstFrameInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+              <div id="h3FirstFrameThumb" class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42] shrink-0 overflow-hidden">
+                🖼️
+              </div>
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold text-[#c6ff42] truncate">1. Ref First Frame</p>
+                <p id="h3FirstFrameLabel" class="text-[9px] text-zinc-400 truncate">+ Upload or Library</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openLibraryDrawerForH3('firstFrame')" title="Pick from Character Library"
+                class="px-1.5 py-1 rounded-lg bg-[#222719] hover:bg-[#2f3622] text-[10px] text-[#c6ff42] cursor-pointer">
+                🎭
+              </button>
+              <button type="button" id="h3FirstFrameClear" onclick="clearH3Slot('firstFrame')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- Slot 2: Reference Image -->
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111111] border border-zinc-800 hover:border-[#c6ff42]/50 px-2.5 py-1.5 transition">
+            <input type="file" id="h3RefImgInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleH3SlotFile(event, 'refImage')" />
+            <div onclick="document.getElementById('h3RefImgInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+              <div id="h3RefImgThumb" class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42] shrink-0 overflow-hidden">
+                👤
+              </div>
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold text-[#c6ff42] truncate">2. Reference Image</p>
+                <p id="h3RefImgLabel" class="text-[9px] text-zinc-400 truncate">+ Upload or Library</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openLibraryDrawerForH3('refImage')" title="Pick from Character Library"
+                class="px-1.5 py-1 rounded-lg bg-[#222719] hover:bg-[#2f3622] text-[10px] text-[#c6ff42] cursor-pointer">
+                🎭
+              </button>
+              <button type="button" id="h3RefImgClear" onclick="clearH3Slot('refImage')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- Slot 3: Reference Audio -->
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111111] border border-zinc-800 hover:border-[#c6ff42]/50 px-2.5 py-1.5 transition">
+            <input type="file" id="h3RefAudioInput" accept="audio/*" class="hidden" onchange="handleH3SlotFile(event, 'refAudio')" />
+            <div onclick="document.getElementById('h3RefAudioInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+              <div id="h3RefAudioThumb" class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42] shrink-0">
+                🎵
+              </div>
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold text-[#c6ff42] truncate">3. Reference Audio</p>
+                <p id="h3RefAudioLabel" class="text-[9px] text-zinc-400 truncate">+ Upload Audio (MP3/WAV)</p>
+              </div>
+            </div>
+            <button type="button" id="h3RefAudioClear" onclick="clearH3Slot('refAudio')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer shrink-0">
+              ✕
+            </button>
+          </div>
+        </div>
 
         <!-- Row 2: Main Prompt Textarea + Expand/Collapse Button + Generate Button -->
         <div class="flex items-end gap-2 bg-[#101010] border border-zinc-800 focus-within:border-[#c6ff42]/75 rounded-2xl p-2.5 transition">
@@ -307,23 +373,30 @@
             </div>
           </div>
 
-          <!-- Video Controls (Locked: Seedance 2.0 Mini via Wizzx.ai + 480p default dropdown + 4-15s Duration + Audio) -->
+          <!-- Video Controls: MiniMax-H3 DEFAULT first (768p locked, up to 30s), Seedance 2.0 Mini SECOND -->
           <div id="videoControls" class="hidden flex items-center gap-2 flex-wrap">
-            <span class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]">
-              🔒 seedance-2.0-mini
+            <!-- Video Model Dropdown: MiniMax-H3 Default First, Seedance 2.0 Mini Second -->
+            <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+              <option value="minimax-h3" selected>🎬 MiniMax-H3</option>
+              <option value="seedance-2.0-mini">⚡ Seedance 2.0 Mini</option>
+            </select>
+
+            <!-- Locked 768p Badge for MiniMax-H3 -->
+            <span id="h3ResLockedBadge" class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]">
+              🔒 768p
             </span>
 
-            <!-- Resolution Dropdown Menu (480p always selected by default, 720p option) -->
-            <select id="resolutionSelect" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+            <!-- Resolution Dropdown for Seedance 2.0 Mini (hidden when MiniMax-H3 is active) -->
+            <select id="resolutionSelect" class="hidden rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
               <option value="480p" selected>📺 480p</option>
               <option value="720p">📺 720p</option>
             </select>
 
-            <!-- Duration Slider (4-15s for Seedance 2.0 Mini) -->
+            <!-- Duration Slider (Up to 30s for MiniMax-H3; 4-15s for Seedance 2.0 Mini) -->
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#111111] border border-zinc-800">
               <span class="text-[11px] text-zinc-400">⏱️</span>
-              <input id="durSlider" type="range" min="4" max="15" value="5" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-16 accent-[#c6ff42] cursor-pointer" />
-              <span id="durValue" class="text-[11px] font-mono font-bold text-[#c6ff42] w-6 text-right">5s</span>
+              <input id="durSlider" type="range" min="4" max="30" value="6" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-20 accent-[#c6ff42] cursor-pointer" />
+              <span id="durValue" class="text-[11px] font-mono font-bold text-[#c6ff42] w-7 text-right">6s</span>
             </div>
 
             <!-- Native Audio -->
@@ -345,8 +418,18 @@
     let isPromptExpanded = false;
     const modeState = {
       image: { prompt: "", referenceImages: [], activeJobs: [] },
-      video: { prompt: "", referenceImages: [], activeJobs: [] }
+      video: {
+        prompt: "",
+        referenceImages: [],
+        activeJobs: [],
+        h3Slots: {
+          firstFrame: null, // { id, name, dataUrl, thumbUrl }
+          refImage: null,   // { id, name, dataUrl, thumbUrl }
+          refAudio: null    // { name, dataUrl }
+        }
+      }
     };
+    let libraryPickerTargetH3Slot = null;
 
     let savedLibraryRefs = [];
     let drawerTempSelection = [];
@@ -510,11 +593,43 @@
       document.getElementById("pinGate").classList.remove("hidden");
     }
 
+    function isMiniMaxH3Active() {
+      return currentMode === "video" && (document.getElementById("videoModelSelect")?.value || "minimax-h3") === "minimax-h3";
+    }
+
+    function onVideoModelChange() {
+      const vidModel = document.getElementById("videoModelSelect")?.value || "minimax-h3";
+      const isH3 = vidModel === "minimax-h3";
+      const slider = document.getElementById("durSlider");
+      const durValEl = document.getElementById("durValue");
+      const h3ResBadge = document.getElementById("h3ResLockedBadge");
+      const seedanceResSel = document.getElementById("resolutionSelect");
+
+      if (h3ResBadge) h3ResBadge.classList.toggle("hidden", !isH3);
+      if (seedanceResSel) seedanceResSel.classList.toggle("hidden", isH3);
+
+      if (slider) {
+        slider.max = isH3 ? "30" : "15";
+        if (Number(slider.value) > Number(slider.max)) {
+          slider.value = slider.max;
+        }
+        if (durValEl) durValEl.textContent = slider.value + "s";
+      }
+
+      if (currentMode === "video") {
+        document.getElementById("lockedModelBadge").textContent = `🔒 ${vidModel}`;
+        document.getElementById("refLimitBadge").textContent = isH3 ? "(1st Frame / Ref Img)" : "(Max 1)";
+      }
+      renderRefGrid();
+    }
+
     function switchMode(mode) {
       syncCurrentPromptToState();
 
       currentMode = mode;
       const isVid = mode === "video";
+      const curVidModel = document.getElementById("videoModelSelect")?.value || "minimax-h3";
+      const isH3 = isVid && curVidModel === "minimax-h3";
 
       document.getElementById("tabImage").className = !isVid
         ? "px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#c6ff42] text-[#181818] shadow-md transition flex items-center gap-1.5 cursor-pointer"
@@ -524,14 +639,17 @@
         : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer";
 
       document.getElementById("lockedModelBadge").textContent = isVid
-        ? "🔒 seedance-2.0-mini"
+        ? `🔒 ${curVidModel}`
         : "🔒 gpt-image-2.5-sunburst";
       const imgSpecBadge = document.getElementById("lockedImageSpecBadge");
       if (imgSpecBadge) imgSpecBadge.classList.toggle("hidden", isVid);
 
-      document.getElementById("refLimitBadge").textContent = isVid ? "(Max 1)" : "(Up to 16)";
+      document.getElementById("refLimitBadge").textContent = isVid
+        ? (isH3 ? "(1st Frame / Ref Img)" : "(Max 1)")
+        : "(Up to 16)";
 
       document.getElementById("promptInput").value = modeState[mode].prompt || "";
+      if (isVid) onVideoModelChange();
       renderRefGrid();
 
       document.getElementById("videoControls").classList.toggle("hidden", !isVid);
@@ -587,10 +705,62 @@
       });
     }
 
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleH3SlotFile(e, slotKey) {
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      const cleanName = file.name.replace(/\.[^/.]+$/, "");
+      if (slotKey === "refAudio") {
+        const audioDataUrl = await readFileAsDataUrl(file);
+        modeState.video.h3Slots.refAudio = { name: file.name, dataUrl: audioDataUrl };
+      } else {
+        const dataUrl = await compressImageFile(file);
+        const tempId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        modeState.video.h3Slots[slotKey] = { id: tempId, name: cleanName, dataUrl, thumbUrl: dataUrl };
+        saveAssetToCloud(cleanName, dataUrl, tempId, "video", slotKey);
+      }
+      renderRefGrid();
+      e.target.value = "";
+    }
+
+    function clearH3Slot(slotKey) {
+      modeState.video.h3Slots[slotKey] = null;
+      renderRefGrid();
+    }
+
     async function handleFiles(e) {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
       const targetMode = currentMode;
+
+      // If MiniMax-H3 is active in Video Studio, populate First Frame first, then Reference Image
+      if (targetMode === "video" && isMiniMaxH3Active()) {
+        for (const file of files.slice(0, 2)) {
+          const dataUrl = await compressImageFile(file);
+          const cleanName = file.name.replace(/\.[^/.]+$/, "");
+          const tempId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          const entry = { id: tempId, name: cleanName, dataUrl, thumbUrl: dataUrl };
+          if (!modeState.video.h3Slots.firstFrame) {
+            modeState.video.h3Slots.firstFrame = entry;
+            saveAssetToCloud(cleanName, dataUrl, tempId, "video", "firstFrame");
+          } else {
+            modeState.video.h3Slots.refImage = entry;
+            saveAssetToCloud(cleanName, dataUrl, tempId, "video", "refImage");
+          }
+        }
+        renderRefGrid();
+        e.target.value = "";
+        return;
+      }
+
       const maxAllowed = getMaxRefs(targetMode);
 
       if (targetMode === "video") {
@@ -616,7 +786,7 @@
       e.target.value = "";
     }
 
-    async function saveAssetToCloud(name, dataUrl, localIdToSync = null, targetMode = currentMode) {
+    async function saveAssetToCloud(name, dataUrl, localIdToSync = null, targetMode = currentMode, h3SlotKey = null) {
       if (!activePin) return;
       try {
         const res = await fetch("/.netlify/functions/studio", {
@@ -631,8 +801,12 @@
         if (data.saved && data.ref) {
           savedLibraryRefs.unshift(data.ref);
           if (localIdToSync) {
-            const idx = modeState[targetMode].referenceImages.findIndex((r) => r.id === localIdToSync);
-            if (idx >= 0) modeState[targetMode].referenceImages[idx].id = data.ref.id;
+            if (h3SlotKey && modeState.video.h3Slots[h3SlotKey]?.id === localIdToSync) {
+              modeState.video.h3Slots[h3SlotKey].id = data.ref.id;
+            } else {
+              const idx = modeState[targetMode].referenceImages.findIndex((r) => r.id === localIdToSync);
+              if (idx >= 0) modeState[targetMode].referenceImages[idx].id = data.ref.id;
+            }
           }
           updateLibBadge();
         }
@@ -666,18 +840,46 @@
       }
     }
 
-    function openLibraryDrawer() {
-      document.getElementById("drawerLimitHint").textContent =
-        currentMode === "video"
-          ? "Click a character/image to select (Max 1 for Video)"
-          : "Click one by one in order (1st click = Image #1, up to 16)";
+    function getEffectiveDrawerMax() {
+      if (libraryPickerTargetH3Slot) return 1;
+      if (isMiniMaxH3Active()) return 2;
+      return getMaxRefs();
+    }
 
-      drawerTempSelection = modeState[currentMode].referenceImages.map((item) => ({ ...item }));
+    function openLibraryDrawerForH3(slotKey) {
+      libraryPickerTargetH3Slot = slotKey;
+      const existing = modeState.video.h3Slots[slotKey];
+      drawerTempSelection = existing ? [{ ...existing }] : [];
+      document.getElementById("drawerLimitHint").textContent =
+        slotKey === "firstFrame"
+          ? "Select Reference First Frame for MiniMax-H3"
+          : "Select Reference Image for MiniMax-H3";
+      renderLibraryGrid();
+      document.getElementById("libraryDrawer").classList.remove("hidden");
+    }
+
+    function openLibraryDrawer() {
+      libraryPickerTargetH3Slot = null;
+      if (isMiniMaxH3Active()) {
+        document.getElementById("drawerLimitHint").textContent =
+          "1st click = Ref First Frame, 2nd click = Reference Image";
+        const arr = [];
+        if (modeState.video.h3Slots.firstFrame) arr.push({ ...modeState.video.h3Slots.firstFrame });
+        if (modeState.video.h3Slots.refImage) arr.push({ ...modeState.video.h3Slots.refImage });
+        drawerTempSelection = arr;
+      } else {
+        document.getElementById("drawerLimitHint").textContent =
+          currentMode === "video"
+            ? "Click a character/image to select (Max 1 for Seedance 2.0 Mini)"
+            : "Click one by one in order (1st click = Image #1, up to 16)";
+        drawerTempSelection = modeState[currentMode].referenceImages.map((item) => ({ ...item }));
+      }
       renderLibraryGrid();
       document.getElementById("libraryDrawer").classList.remove("hidden");
     }
 
     function closeLibraryDrawer() {
+      libraryPickerTargetH3Slot = null;
       document.getElementById("libraryDrawer").classList.add("hidden");
     }
 
@@ -687,7 +889,7 @@
     }
 
     function toggleSelectLibraryItem(id) {
-      const maxAllowed = getMaxRefs();
+      const maxAllowed = getEffectiveDrawerMax();
       const existingIdx = drawerTempSelection.findIndex((x) => String(x.id) === String(id));
 
       if (existingIdx >= 0) {
@@ -699,7 +901,7 @@
           drawerTempSelection = [{ ...item }];
         } else {
           if (drawerTempSelection.length >= maxAllowed) {
-            alert(`You can select up to ${maxAllowed} reference images.`);
+            alert(`You can select up to ${maxAllowed} reference image(s).`);
             return;
           }
           drawerTempSelection.push({ ...item });
@@ -709,6 +911,19 @@
     }
 
     function confirmLibrarySelection() {
+      if (libraryPickerTargetH3Slot) {
+        modeState.video.h3Slots[libraryPickerTargetH3Slot] = drawerTempSelection[0] ? { ...drawerTempSelection[0] } : null;
+        renderRefGrid();
+        closeLibraryDrawer();
+        return;
+      }
+      if (isMiniMaxH3Active()) {
+        modeState.video.h3Slots.firstFrame = drawerTempSelection[0] ? { ...drawerTempSelection[0] } : null;
+        modeState.video.h3Slots.refImage = drawerTempSelection[1] ? { ...drawerTempSelection[1] } : null;
+        renderRefGrid();
+        closeLibraryDrawer();
+        return;
+      }
       const maxAllowed = getMaxRefs();
       modeState[currentMode].referenceImages = drawerTempSelection.slice(0, maxAllowed).map((item) => ({ ...item }));
       renderRefGrid();
@@ -775,7 +990,7 @@
       const countEl = document.getElementById("drawerSelectedCount");
       const clearBtn = document.getElementById("drawerClearBtn");
 
-      countEl.textContent = `${drawerTempSelection.length} / ${getMaxRefs()} Selected`;
+      countEl.textContent = `${drawerTempSelection.length} / ${getEffectiveDrawerMax()} Selected`;
       clearBtn.classList.toggle("hidden", drawerTempSelection.length === 0);
 
       if (savedLibraryRefs.length === 0) {
@@ -823,14 +1038,79 @@
     }
 
     function clearAllRefs() {
-      modeState[currentMode].referenceImages = [];
+      if (isMiniMaxH3Active()) {
+        modeState.video.h3Slots = { firstFrame: null, refImage: null, refAudio: null };
+      } else {
+        modeState[currentMode].referenceImages = [];
+      }
       renderRefGrid();
     }
 
     function renderRefGrid() {
       const grid = document.getElementById("refGrid");
+      const h3Bar = document.getElementById("h3RefSlotsBar");
       const promptClearBtn = document.getElementById("promptClearRefsBtn");
       const countPill = document.getElementById("selectedRefCountPill");
+
+      if (isMiniMaxH3Active()) {
+        grid.classList.add("hidden");
+        grid.innerHTML = "";
+        if (h3Bar) h3Bar.classList.remove("hidden");
+
+        const slots = modeState.video.h3Slots;
+        const activeCount = [slots.firstFrame, slots.refImage, slots.refAudio].filter(Boolean).length;
+
+        if (countPill) {
+          countPill.textContent = `📌 ${activeCount} / 3 H3 Refs`;
+          countPill.className = activeCount > 0
+            ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#c6ff42]/15 border border-[#c6ff42]/50 text-[#c6ff42]"
+            : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400";
+        }
+        if (promptClearBtn) promptClearBtn.classList.toggle("hidden", activeCount === 0);
+
+        // Render Slot 1: First Frame
+        const ffThumb = document.getElementById("h3FirstFrameThumb");
+        const ffLabel = document.getElementById("h3FirstFrameLabel");
+        const ffClear = document.getElementById("h3FirstFrameClear");
+        if (slots.firstFrame) {
+          ffThumb.innerHTML = `<img src="${slots.firstFrame.thumbUrl || slots.firstFrame.dataUrl}" class="w-full h-full object-cover" />`;
+          ffLabel.textContent = slots.firstFrame.name || "First Frame Ready";
+          ffClear.classList.remove("hidden");
+        } else {
+          ffThumb.innerHTML = "🖼️";
+          ffLabel.textContent = "+ Upload or Library";
+          ffClear.classList.add("hidden");
+        }
+
+        // Render Slot 2: Reference Image
+        const riThumb = document.getElementById("h3RefImgThumb");
+        const riLabel = document.getElementById("h3RefImgLabel");
+        const riClear = document.getElementById("h3RefImgClear");
+        if (slots.refImage) {
+          riThumb.innerHTML = `<img src="${slots.refImage.thumbUrl || slots.refImage.dataUrl}" class="w-full h-full object-cover" />`;
+          riLabel.textContent = slots.refImage.name || "Ref Image Ready";
+          riClear.classList.remove("hidden");
+        } else {
+          riThumb.innerHTML = "👤";
+          riLabel.textContent = "+ Upload or Library";
+          riClear.classList.add("hidden");
+        }
+
+        // Render Slot 3: Reference Audio
+        const raLabel = document.getElementById("h3RefAudioLabel");
+        const raClear = document.getElementById("h3RefAudioClear");
+        if (slots.refAudio) {
+          raLabel.textContent = slots.refAudio.name || "Audio Attached";
+          raClear.classList.remove("hidden");
+        } else {
+          raLabel.textContent = "+ Upload Audio (MP3/WAV)";
+          raClear.classList.add("hidden");
+        }
+        return;
+      }
+
+      if (h3Bar) h3Bar.classList.add("hidden");
+
       const activeRefs = modeState[currentMode].referenceImages;
       const maxAllowed = getMaxRefs();
 
@@ -876,6 +1156,24 @@
       if (!item) return;
 
       const targetMode = currentMode;
+
+      if (targetMode === "video" && isMiniMaxH3Active()) {
+        const entryId = String(item.id);
+        const entry = {
+          id: entryId,
+          name: `Generated #${item.id.slice(-4)}`,
+          dataUrl: item.url.startsWith("data:") ? item.url : "",
+          thumbUrl: item.url
+        };
+        if (!modeState.video.h3Slots.firstFrame) {
+          modeState.video.h3Slots.firstFrame = entry;
+        } else {
+          modeState.video.h3Slots.refImage = entry;
+        }
+        renderRefGrid();
+        return;
+      }
+
       const maxAllowed = getMaxRefs(targetMode);
 
       if (targetMode === "video") {
@@ -1040,8 +1338,14 @@
       const batchCount = jobMode === "image" ? selectedCount : 1;
       const audioEnabled = document.getElementById("audioSelect").value === "true";
       const imageModel = "gpt-image-2.5-sunburst";
-      const videoModel = "seedance-2.0-mini";
-      const resolutionVal = document.getElementById("resolutionSelect")?.value || "480p";
+      const videoModel = document.getElementById("videoModelSelect")?.value || "minimax-h3";
+      const isH3Job = jobMode === "video" && videoModel === "minimax-h3";
+      const resolutionVal = isH3Job ? "768p" : (document.getElementById("resolutionSelect")?.value || "480p");
+
+      const h3Slots = modeState.video.h3Slots;
+      const previewThumb = isH3Job
+        ? (h3Slots.firstFrame?.thumbUrl || h3Slots.firstFrame?.dataUrl || h3Slots.refImage?.thumbUrl || h3Slots.refImage?.dataUrl || "")
+        : (selectedRefs[0]?.thumbUrl || selectedRefs[0]?.dataUrl || "");
 
       const jobId = `imgjob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       modeState[jobMode].activeJobs.push({
@@ -1049,7 +1353,7 @@
         startedAt: Date.now(),
         prompt,
         count: batchCount,
-        previewRef: selectedRefs[0]?.thumbUrl || selectedRefs[0]?.dataUrl || "",
+        previewRef: previewThumb,
         model: jobMode === "image" ? imageModel : videoModel
       });
       updateStatusUI();
@@ -1063,6 +1367,15 @@
           referenceImages: activeRefUrls,
           referenceIds: activeRefIds,
           referenceNames: activeRefNames,
+          ...(isH3Job
+            ? {
+                firstFrameId: h3Slots.firstFrame?.id || "",
+                firstFrameDataUrl: h3Slots.firstFrame?.dataUrl || "",
+                subjectImageId: h3Slots.refImage?.id || "",
+                subjectImageDataUrl: h3Slots.refImage?.dataUrl || "",
+                audioDataUrl: h3Slots.refAudio?.dataUrl || ""
+              }
+            : {}),
           duration: durationVal,
           resolution: resolutionVal,
           audio: audioEnabled,
