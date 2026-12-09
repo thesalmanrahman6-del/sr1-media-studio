@@ -131,7 +131,7 @@ export default async (req) => {
     }
   }
 
-  // 2. Public HTTPS Media Bridge for Wizzx.ai Video API (Supports images AND audio files!)
+  // 2. Public HTTPS Media Bridge for Wizzx.ai Video API
   if (req.method === "GET" && (url.pathname.includes("/img/") || url.searchParams.has("img_id"))) {
     try {
       let imgId = url.searchParams.get("img_id");
@@ -195,7 +195,6 @@ export default async (req) => {
     return null;
   }
 
-  // Helper to stage a single Data URL or HTTP URL into a public HTTPS URL for Wizzx.ai
   async function stageMediaToPublicUrl(rawMedia, prefix = "vidref") {
     if (!rawMedia) return null;
     if (rawMedia.startsWith("http://") || rawMedia.startsWith("https://")) {
@@ -564,12 +563,10 @@ export default async (req) => {
         }
 
         const videoModel = body.videoModel === "seedance-2.0-mini" ? "seedance-2.0-mini" : "minimax-h3";
+        const allowedRatios = ["9:16", "3:4"];
+        const resolvedAspectRatio = allowedRatios.includes(body.aspectRatio) ? body.aspectRatio : "9:16";
 
         if (videoModel === "minimax-h3") {
-          // Resolve the 3 dedicated MiniMax-H3 reference inputs:
-          // 1. Reference First Frame (firstFrameDataUrl / firstFrameId)
-          // 2. Reference Image / Subject (subjectImageDataUrl / subjectImageId)
-          // 3. Reference Audio (audioDataUrl)
           let rawFirstFrame = body.firstFrameDataUrl || "";
           if (!rawFirstFrame && body.firstFrameId) {
             rawFirstFrame = await resolveStoredIdToDataUrl(body.firstFrameId);
@@ -593,7 +590,7 @@ export default async (req) => {
             prompt: body.prompt,
             duration,
             resolution,
-            aspect_ratio: "9:16",
+            aspect_ratio: resolvedAspectRatio,
             generate_audio: body.audio !== false,
             ...(firstFrameUrl ? { first_frame_image: firstFrameUrl, image_url: firstFrameUrl } : {}),
             ...(refImageUrl ? { reference_image: refImageUrl, subject_reference: refImageUrl, image_urls: [refImageUrl] } : {}),
@@ -627,12 +624,11 @@ export default async (req) => {
             return Response.json({
               status: "processing",
               taskId,
-              meta: `MiniMax-H3 • ${duration}s • ${resolution} • 9:16${refTags.length ? " • " + refTags.join("+") : ""}`
+              meta: `MiniMax-H3 • ${duration}s • ${resolution} • ${resolvedAspectRatio}${refTags.length ? " • " + refTags.join("+") : ""}`
             });
           }
           return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         } else {
-          // Secondary Option: Wizzx.ai Seedance 2.0 Mini
           const singleRefList = await resolveAllRefEntries(1);
           const hasRef = singleRefList.length > 0;
           let publicImageUrls = [];
@@ -649,7 +645,7 @@ export default async (req) => {
             type: hasRef ? "image-to-video" : "text-to-video",
             duration,
             resolution,
-            aspect_ratio: "9:16",
+            aspect_ratio: resolvedAspectRatio,
             generate_audio: body.audio !== false,
             ...(hasRef ? { image_urls: publicImageUrls } : {})
           };
@@ -676,13 +672,13 @@ export default async (req) => {
             return Response.json({
               status: "processing",
               taskId,
-              meta: `2.0 Mini • ${duration}s • ${resolution} • 9:16`
+              meta: `2.0 Mini • ${duration}s • ${resolution} • ${resolvedAspectRatio}`
             });
           }
           return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         }
       } else {
-        // IMAGE STUDIO -> Imagen Art Style Interleaved Reference Ordering via OpenAI Responses API (UNCHANGED!)
+        // IMAGE STUDIO -> Official OpenAI API (UNCHANGED!)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -715,13 +711,19 @@ export default async (req) => {
                 (entry) =>
                   `• ${ordLabel(entry.index)} image (Reference Image #${entry.index}) = "${entry.name}". Render the exact character, face, species, crown/accessories, and outfit from Reference Image #${entry.index} wherever the prompt says "${ordLabel(entry.index)} image character" or "${entry.name}".`
               )
-              .join("\n");
+              .join("
+");
 
-            finalPrompt = `${body.prompt}\n\n[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role, distinct from background extras.`;
+            finalPrompt = `${body.prompt}
+
+[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:
+${mappingLines}
+Place EVERY numbered character in their exact described position and role, distinct from background extras.`;
           }
 
           if (body.strictPrompt !== false) {
-            finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
+            finalPrompt += `
+[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
           async function generateOneViaResponsesApi() {

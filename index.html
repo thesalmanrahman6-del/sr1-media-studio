@@ -215,9 +215,13 @@
             <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/40 text-[#c6ff42]">
               🔒 gpt-image-2.5-sunburst
             </span>
-            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
+            <span id="imageRatioLockedBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
               🔒 9:16
             </span>
+            <select id="videoAspectSelect" class="hidden rounded-full bg-zinc-900 border border-[#c6ff42]/45 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+              <option value="9:16" selected>📱 Story 9:16</option>
+              <option value="3:4">🖼️ Portrait 3:4</option>
+            </select>
             <span id="lockedImageSpecBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#1a1f13] border border-[#c6ff42]/30 text-[#c6ff42]">
               🔒 1K • Low
             </span>
@@ -643,6 +647,10 @@
         : "🔒 gpt-image-2.5-sunburst";
       const imgSpecBadge = document.getElementById("lockedImageSpecBadge");
       if (imgSpecBadge) imgSpecBadge.classList.toggle("hidden", isVid);
+      const imgRatioBadge = document.getElementById("imageRatioLockedBadge");
+      if (imgRatioBadge) imgRatioBadge.classList.toggle("hidden", isVid);
+      const vidAspectSel = document.getElementById("videoAspectSelect");
+      if (vidAspectSel) vidAspectSel.classList.toggle("hidden", !isVid);
 
       document.getElementById("refLimitBadge").textContent = isVid
         ? (isH3 ? "(1st Frame / Ref Img)" : "(Max 1)")
@@ -1341,6 +1349,7 @@
       const videoModel = document.getElementById("videoModelSelect")?.value || "minimax-h3";
       const isH3Job = jobMode === "video" && videoModel === "minimax-h3";
       const resolutionVal = isH3Job ? "768p" : (document.getElementById("resolutionSelect")?.value || "480p");
+      const aspectRatioVal = jobMode === "video" ? (document.getElementById("videoAspectSelect")?.value || "9:16") : "9:16";
 
       const h3Slots = modeState.video.h3Slots;
       const previewThumb = isH3Job
@@ -1378,6 +1387,7 @@
             : {}),
           duration: durationVal,
           resolution: resolutionVal,
+          aspectRatio: aspectRatioVal,
           audio: audioEnabled,
           count: batchCount,
           strictPrompt,
