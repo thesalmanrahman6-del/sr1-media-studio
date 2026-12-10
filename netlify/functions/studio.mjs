@@ -400,6 +400,18 @@ export default async (req) => {
         return Response.json({ deletedAll: true, deletedCount });
       }
 
+      if (action === "delete_all_refs") {
+        const { blobs } = await refStore.list();
+        let deletedCount = 0;
+        await Promise.all(
+          blobs.map(async (b) => {
+            await refStore.delete(b.key).catch(() => {});
+            deletedCount++;
+          })
+        );
+        return Response.json({ deletedAllRefs: true, deletedCount });
+      }
+
       if (id) {
         if (target === "ref") {
           await refStore.delete(id);
@@ -738,13 +750,19 @@ ${finalPrompt}`;
                 (entry) =>
                   `• ${ordLabel(entry.index)} image (Reference Image #${entry.index}) = "${entry.name}". Render the exact character, face, species, crown/accessories, and outfit from Reference Image #${entry.index} wherever the prompt says "${ordLabel(entry.index)} image character" or "${entry.name}".`
               )
-              .join("\n");
+              .join("
+");
 
-            finalPrompt = `${finalPrompt}\n\n[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role, distinct from background extras.`;
+            finalPrompt = `${finalPrompt}
+
+[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:
+${mappingLines}
+Place EVERY numbered character in their exact described position and role, distinct from background extras.`;
           }
 
           if (body.strictPrompt !== false) {
-            finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
+            finalPrompt += `
+[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
           async function generateOneViaResponsesApi() {

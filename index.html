@@ -85,12 +85,12 @@
     <p id="previewPromptText" class="max-w-2xl text-center text-xs text-zinc-300 mt-3 line-clamp-2 px-4"></p>
   </div>
 
-  <!-- Side Drawer: Uploaded Reference Image & Characters -->
+  <!-- Side Drawer: Uploaded Reference Image & Characters (Wider 2-column Large Cards + Delete All!) -->
   <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex">
     <div onclick="closeLibraryDrawer()" class="flex-1 bg-black/75 backdrop-blur-sm"></div>
-    <div class="w-full max-w-md bg-[#161616] border-l border-[#c6ff42]/30 h-full flex flex-col shadow-2xl relative z-50">
-      <div class="p-4 border-b border-[#c6ff42]/20 flex items-center justify-between">
-        <div>
+    <div class="w-full max-w-xl bg-[#161616] border-l border-[#c6ff42]/30 h-full flex flex-col shadow-2xl relative z-50">
+      <div class="p-4 border-b border-[#c6ff42]/20 flex items-center justify-between gap-2">
+        <div class="min-w-0">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
             <span>🎭 Uploaded Reference Image & Characters</span>
           </h3>
@@ -98,9 +98,16 @@
             Click characters one by one in your desired order (1st click = Image #1)
           </p>
         </div>
-        <button type="button" onclick="closeLibraryDrawer()" class="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white text-xs flex items-center justify-center transition">
-          ✕
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="deleteAllRefsBtn" onclick="deleteAllLibraryRefs()"
+            class="hidden px-3 py-1.5 rounded-xl bg-rose-950/80 hover:bg-rose-600 border border-rose-500/45 text-[11px] font-bold text-rose-200 hover:text-white transition cursor-pointer"
+            title="Permanently delete all saved reference images">
+            🗑️ Delete All
+          </button>
+          <button type="button" onclick="closeLibraryDrawer()" class="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white text-xs flex items-center justify-center transition cursor-pointer">
+            ✕
+          </button>
+        </div>
       </div>
 
       <div class="p-3.5 border-b border-[#c6ff42]/15 bg-[#1e2118]/50 space-y-2">
@@ -113,10 +120,13 @@
           </button>
           <input type="file" id="libUploadInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="uploadToLibrary(event)" />
         </div>
-        <p class="text-[10px] text-zinc-400">Saved characters stay synced for your whole team.</p>
+        <div class="flex items-center justify-between text-[10px] text-zinc-400">
+          <span>Saved characters stay synced for your whole team.</span>
+          <span id="libTotalCountText" class="font-mono text-[#c6ff42] font-bold">0 saved</span>
+        </div>
       </div>
 
-      <div id="libraryGrid" class="flex-1 p-4 overflow-y-auto grid grid-cols-3 gap-3 content-start"></div>
+      <div id="libraryGrid" class="flex-1 p-4 overflow-y-auto grid grid-cols-2 gap-4 content-start"></div>
 
       <div class="px-4 pt-3.5 pb-16 border-t border-[#c6ff42]/25 bg-[#111111] flex items-center justify-between gap-2 relative z-50">
         <div class="flex items-center gap-2">
@@ -468,7 +478,6 @@
       }
     }
 
-    // Also let clicking directly on either aspect dropdown activate it immediately
     document.addEventListener("DOMContentLoaded", () => {
       const storyEl = document.getElementById("storyAspectSelect");
       const portraitEl = document.getElementById("portraitAspectSelect");
@@ -659,7 +668,7 @@
 
       if (currentMode === "video") {
         document.getElementById("lockedModelBadge").textContent = `🔒 ${vidModel}`;
-        document.getElementById("refLimitBadge").textContent = isH3 ? "(1st Frame / Ref Img)" : "(Max 1)";
+        document.getElementById("refLimitBadge").textContent = isH3 ? "(1st Frame / 2 Ref Imgs)" : "(Max 1)";
       }
       renderRefGrid();
     }
@@ -686,7 +695,7 @@
       if (imgSpecBadge) imgSpecBadge.classList.toggle("hidden", isVid);
 
       document.getElementById("refLimitBadge").textContent = isVid
-        ? (isH3 ? "(1st Frame / Ref Img)" : "(Max 1)")
+        ? (isH3 ? "(1st Frame / 2 Ref Imgs)" : "(Max 1)")
         : "(Up to 16)";
 
       document.getElementById("promptInput").value = modeState[mode].prompt || "";
@@ -806,7 +815,6 @@
       if (!files.length) return;
       const targetMode = currentMode;
 
-      // In MiniMax-H3 mode: 1st image -> Ref First Frame, next 2 images -> Reference Images (total 3 images!)
       if (targetMode === "video" && isMiniMaxH3Active()) {
         for (const file of files.slice(0, 3)) {
           const dataUrl = await compressImageFile(file);
@@ -1037,7 +1045,7 @@
           const data = await res.json();
           if (data.saved && data.ref) {
             savedLibraryRefs.unshift(data.ref);
-            if (drawerTempSelection.length < getMaxRefs()) {
+            if (drawerTempSelection.length < getEffectiveDrawerMax()) {
               drawerTempSelection.push({ ...data.ref });
             }
           }
@@ -1069,13 +1077,61 @@
       renderLibraryGrid();
     }
 
+    async function deleteAllLibraryRefs() {
+      if (savedLibraryRefs.length === 0) return;
+      if (!confirm(`Are you sure you want to permanently delete ALL ${savedLibraryRefs.length} saved reference images & characters? This cannot be undone.`)) {
+        return;
+      }
+
+      const btn = document.getElementById("deleteAllRefsBtn");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Deleting...";
+      }
+
+      try {
+        const res = await fetch("/.netlify/functions/studio", {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "x-studio-pin": activePin
+          },
+          body: JSON.stringify({ action: "delete_all_refs" })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Failed to delete all reference images");
+        }
+
+        savedLibraryRefs = [];
+        drawerTempSelection = [];
+        modeState.image.referenceImages = [];
+        modeState.video.referenceImages = [];
+        modeState.video.h3Slots = { firstFrame: null, refImages: [], refAudio: null };
+        updateLibBadge();
+        renderRefGrid();
+        renderLibraryGrid();
+      } catch (err) {
+        alert("Error deleting reference images: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "🗑️ Delete All";
+        }
+      }
+    }
+
     function renderLibraryGrid() {
       const grid = document.getElementById("libraryGrid");
       const countEl = document.getElementById("drawerSelectedCount");
       const clearBtn = document.getElementById("drawerClearBtn");
+      const delAllRefsBtn = document.getElementById("deleteAllRefsBtn");
+      const totalSavedEl = document.getElementById("libTotalCountText");
 
       countEl.textContent = `${drawerTempSelection.length} / ${getEffectiveDrawerMax()} Selected`;
       clearBtn.classList.toggle("hidden", drawerTempSelection.length === 0);
+      if (delAllRefsBtn) delAllRefsBtn.classList.toggle("hidden", savedLibraryRefs.length === 0);
+      if (totalSavedEl) totalSavedEl.textContent = `${savedLibraryRefs.length} saved`;
 
       if (savedLibraryRefs.length === 0) {
         grid.innerHTML = `<div class="col-span-full text-center py-16 text-zinc-500 text-xs">No saved characters or reference images yet.<br/>Upload above to build your reusable character library!</div>`;
@@ -1092,23 +1148,24 @@
             <div onclick="toggleSelectLibraryItem('${item.id}')"
               class="relative rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-[#111111] ${
                 isSelected
-                  ? "border-[#c6ff42] shadow-[0_0_20px_rgba(198,255,66,0.28)]"
-                  : "border-zinc-800 hover:border-[#c6ff42]/50"
+                  ? "border-[#c6ff42] shadow-[0_0_24px_rgba(198,255,66,0.32)]"
+                  : "border-zinc-800 hover:border-[#c6ff42]/60"
               }">
-              <div class="aspect-square bg-black relative">
-                <img src="${imgSrc}" loading="lazy" class="w-full h-full object-cover" />
+              <div class="aspect-[3/4] bg-black relative overflow-hidden">
+                <img src="${imgSrc}" class="w-full h-full object-cover object-top" />
                 ${
                   isSelected
-                    ? `<div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#c6ff42] text-[#181818] font-extrabold text-[10px] shadow">✓ ${serialLabel}</div>`
-                    : `<div class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-black/60 border border-white/25 text-transparent group-hover:border-[#c6ff42]"></div>`
+                    ? `<div class="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[#c6ff42] text-[#181818] font-extrabold text-[11px] shadow-md">✓ ${serialLabel}</div>`
+                    : `<div class="absolute top-2 left-2 w-6 h-6 rounded-full bg-black/65 border border-white/30 text-transparent group-hover:border-[#c6ff42]"></div>`
                 }
                 <button type="button" onclick="deleteLibraryItem(event, '${item.id}')"
-                  class="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/80 hover:bg-rose-600 text-white text-[10px] flex items-center justify-center transition">
+                  class="opacity-0 group-hover:opacity-100 absolute top-2 right-2 w-7 h-7 rounded-full bg-black/85 hover:bg-rose-600 text-white text-xs flex items-center justify-center transition cursor-pointer"
+                  title="Delete this image">
                   ✕
                 </button>
               </div>
-              <div class="p-2 bg-[#141414]">
-                <p class="text-[11px] font-semibold text-zinc-200 truncate" title="${item.name}">${item.name}</p>
+              <div class="p-2.5 bg-[#141414] border-t border-zinc-800/80">
+                <p class="text-xs font-bold text-zinc-100 truncate" title="${item.name}">${item.name}</p>
               </div>
             </div>
           `;
@@ -1153,7 +1210,6 @@
         }
         if (promptClearBtn) promptClearBtn.classList.toggle("hidden", totalMediaCount === 0);
 
-        // Slot 1: Ref First Frame (1 image)
         const ffThumb = document.getElementById("h3FirstFrameThumb");
         const ffLabel = document.getElementById("h3FirstFrameLabel");
         const ffClear = document.getElementById("h3FirstFrameClear");
@@ -1167,7 +1223,6 @@
           ffClear.classList.add("hidden");
         }
 
-        // Slot 2: Reference Images (up to 2 images)
         const riThumb = document.getElementById("h3RefImgThumb");
         const riLabel = document.getElementById("h3RefImgLabel");
         const riClear = document.getElementById("h3RefImgClear");
@@ -1189,7 +1244,6 @@
           riClear.classList.add("hidden");
         }
 
-        // Slot 3: Reference Audio
         const raLabel = document.getElementById("h3RefAudioLabel");
         const raClear = document.getElementById("h3RefAudioClear");
         if (slots.refAudio) {
