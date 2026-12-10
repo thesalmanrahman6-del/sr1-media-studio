@@ -24,7 +24,6 @@
     .shimmer-bar {
       animation: shimmerSweep 1.6s infinite linear;
     }
-    /* Prevent native fullscreen video from stretching into 16:9 */
     video:fullscreen,
     video:-webkit-full-screen {
       object-fit: contain !important;
@@ -58,13 +57,13 @@
     </div>
   </div>
 
-  <!-- Fullscreen Lightbox Preview Modal (Preserves exact 9:16 aspect ratio without stretching!) -->
+  <!-- Fullscreen Lightbox Preview Modal -->
   <div id="previewModal" onclick="if(event.target===this) closePreviewModal()"
     class="hidden fixed inset-0 z-50 bg-black/92 backdrop-blur-xl flex flex-col items-center justify-center p-4 sm:p-6">
     <div class="w-full max-w-4xl flex items-center justify-between mb-3 px-1">
       <div class="flex items-center gap-2">
         <span id="previewTypeBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/45 text-[#c6ff42]">
-          🖼️ 9:16 Preview
+          🖼️ Preview
         </span>
         <span id="previewMetaText" class="text-[11px] font-mono text-zinc-400 hidden sm:inline"></span>
       </div>
@@ -180,7 +179,7 @@
             <h2 id="galleryHeading" class="text-base font-bold text-white flex items-center gap-2">
               <span>🖼️ Image Studio Gallery</span>
             </h2>
-            <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing only generated 9:16 images (OpenAI Direct)</p>
+            <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing generated images (OpenAI Direct)</p>
           </div>
           <div class="flex items-center gap-2">
             <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1e2217] border border-[#c6ff42]/35 text-[#c6ff42]">
@@ -209,19 +208,25 @@
     <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-12 pt-6 bg-gradient-to-t from-[#0d0d0d] via-[#0d0d0d]/92 to-transparent">
       <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-[#171717]/95 backdrop-blur-2xl border border-[#c6ff42]/35 shadow-[0_0_50px_rgba(198,255,66,0.10),0_10px_40px_rgba(0,0,0,0.85)] p-3.5 space-y-2.5">
 
-        <!-- Row 1: Top Status Strip + Mode-Isolated Active Jobs Pill -->
+        <!-- Row 1: Top Status Strip + Two Aspect Ratio Dropdown Menus (Story 9:16 & Portrait 3:4) -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/40 text-[#c6ff42]">
               🔒 gpt-image-2.5-sunburst
             </span>
-            <span id="imageRatioLockedBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
-              🔒 9:16
-            </span>
-            <select id="videoAspectSelect" class="hidden rounded-full bg-zinc-900 border border-[#c6ff42]/45 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+
+            <!-- Dropdown 1: Story 9:16 (Default) -->
+            <select id="storyAspectSelect" onchange="syncAspectDropdowns('story')"
+              class="rounded-full bg-[#24291a] border border-[#c6ff42] px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:outline-none cursor-pointer transition">
               <option value="9:16" selected>📱 Story 9:16</option>
-              <option value="3:4">🖼️ Portrait 3:4</option>
             </select>
+
+            <!-- Dropdown 2: Portrait 3:4 -->
+            <select id="portraitAspectSelect" onchange="syncAspectDropdowns('portrait')"
+              class="rounded-full bg-zinc-900 border border-zinc-700 hover:border-[#c6ff42]/60 px-2.5 py-1 text-[11px] font-bold text-zinc-300 focus:outline-none cursor-pointer transition">
+              <option value="3:4" selected>🖼️ Portrait 3:4</option>
+            </select>
+
             <span id="lockedImageSpecBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#1a1f13] border border-[#c6ff42]/30 text-[#c6ff42]">
               🔒 1K • Low
             </span>
@@ -272,24 +277,24 @@
             </div>
           </div>
 
-          <!-- Slot 2: Reference Image -->
+          <!-- Slot 2: Reference Images (Up to 2 images -> Total 3 with First Frame) -->
           <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111111] border border-zinc-800 hover:border-[#c6ff42]/50 px-2.5 py-1.5 transition">
-            <input type="file" id="h3RefImgInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleH3SlotFile(event, 'refImage')" />
+            <input type="file" id="h3RefImgInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleH3SlotFile(event, 'refImages')" />
             <div onclick="document.getElementById('h3RefImgInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-              <div id="h3RefImgThumb" class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42] shrink-0 overflow-hidden">
-                👤
+              <div id="h3RefImgThumb" class="flex items-center gap-1 shrink-0">
+                <div class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42]">👤</div>
               </div>
               <div class="min-w-0">
-                <p class="text-[10px] font-bold text-[#c6ff42] truncate">2. Reference Image</p>
-                <p id="h3RefImgLabel" class="text-[9px] text-zinc-400 truncate">+ Upload or Library</p>
+                <p class="text-[10px] font-bold text-[#c6ff42] truncate">2. Reference Images (Max 2)</p>
+                <p id="h3RefImgLabel" class="text-[9px] text-zinc-400 truncate">+ Upload 2 or Library</p>
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="openLibraryDrawerForH3('refImage')" title="Pick from Character Library"
+              <button type="button" onclick="openLibraryDrawerForH3('refImages')" title="Pick up to 2 from Character Library"
                 class="px-1.5 py-1 rounded-lg bg-[#222719] hover:bg-[#2f3622] text-[10px] text-[#c6ff42] cursor-pointer">
                 🎭
               </button>
-              <button type="button" id="h3RefImgClear" onclick="clearH3Slot('refImage')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer">
+              <button type="button" id="h3RefImgClear" onclick="clearH3Slot('refImages')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer">
                 ✕
               </button>
             </div>
@@ -355,7 +360,7 @@
             </button>
           </div>
 
-          <!-- Image Controls (Locked: gpt-image-2.5-sunburst | 1K | Low Quality) -->
+          <!-- Image Controls -->
           <div id="imageControls" class="flex items-center gap-2 flex-wrap">
             <span class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]" title="Locked Resolution: 1K">
               🔒 1K
@@ -377,33 +382,28 @@
             </div>
           </div>
 
-          <!-- Video Controls: MiniMax-H3 DEFAULT first (768p locked, up to 30s), Seedance 2.0 Mini SECOND -->
+          <!-- Video Controls -->
           <div id="videoControls" class="hidden flex items-center gap-2 flex-wrap">
-            <!-- Video Model Dropdown: MiniMax-H3 Default First, Seedance 2.0 Mini Second -->
             <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
               <option value="minimax-h3" selected>🎬 MiniMax-H3</option>
               <option value="seedance-2.0-mini">⚡ Seedance 2.0 Mini</option>
             </select>
 
-            <!-- Locked 768p Badge for MiniMax-H3 -->
             <span id="h3ResLockedBadge" class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]">
               🔒 768p
             </span>
 
-            <!-- Resolution Dropdown for Seedance 2.0 Mini (hidden when MiniMax-H3 is active) -->
             <select id="resolutionSelect" class="hidden rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
               <option value="480p" selected>📺 480p</option>
               <option value="720p">📺 720p</option>
             </select>
 
-            <!-- Duration Slider (Up to 30s for MiniMax-H3; 4-15s for Seedance 2.0 Mini) -->
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#111111] border border-zinc-800">
               <span class="text-[11px] text-zinc-400">⏱️</span>
               <input id="durSlider" type="range" min="4" max="30" value="6" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-20 accent-[#c6ff42] cursor-pointer" />
               <span id="durValue" class="text-[11px] font-mono font-bold text-[#c6ff42] w-7 text-right">6s</span>
             </div>
 
-            <!-- Native Audio -->
             <select id="audioSelect" class="rounded-xl bg-[#111111] border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 focus:border-[#c6ff42] focus:outline-none cursor-pointer">
               <option value="true" selected>🔊 Audio ON</option>
               <option value="false">🔇 Silent</option>
@@ -418,6 +418,7 @@
 
   <script>
     let currentMode = "image";
+    let selectedAspectRatio = "9:16";
     let selectedCount = 1;
     let isPromptExpanded = false;
     const modeState = {
@@ -427,9 +428,9 @@
         referenceImages: [],
         activeJobs: [],
         h3Slots: {
-          firstFrame: null, // { id, name, dataUrl, thumbUrl }
-          refImage: null,   // { id, name, dataUrl, thumbUrl }
-          refAudio: null    // { name, dataUrl }
+          firstFrame: null,
+          refImages: [],
+          refAudio: null
         }
       }
     };
@@ -444,6 +445,42 @@
     let activePin = sessionStorage.getItem("sr1_studio_pin") || "";
 
     const CACHE_KEY = "sr1_studio_gallery_cache_v1";
+
+    function syncAspectDropdowns(which) {
+      const storyEl = document.getElementById("storyAspectSelect");
+      const portraitEl = document.getElementById("portraitAspectSelect");
+      if (which === "portrait") {
+        selectedAspectRatio = "3:4";
+        if (portraitEl) {
+          portraitEl.className = "rounded-full bg-[#24291a] border border-[#c6ff42] px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:outline-none cursor-pointer transition";
+        }
+        if (storyEl) {
+          storyEl.className = "rounded-full bg-zinc-900 border border-zinc-700 hover:border-[#c6ff42]/60 px-2.5 py-1 text-[11px] font-bold text-zinc-300 focus:outline-none cursor-pointer transition";
+        }
+      } else {
+        selectedAspectRatio = "9:16";
+        if (storyEl) {
+          storyEl.className = "rounded-full bg-[#24291a] border border-[#c6ff42] px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:outline-none cursor-pointer transition";
+        }
+        if (portraitEl) {
+          portraitEl.className = "rounded-full bg-zinc-900 border border-zinc-700 hover:border-[#c6ff42]/60 px-2.5 py-1 text-[11px] font-bold text-zinc-300 focus:outline-none cursor-pointer transition";
+        }
+      }
+    }
+
+    // Also let clicking directly on either aspect dropdown activate it immediately
+    document.addEventListener("DOMContentLoaded", () => {
+      const storyEl = document.getElementById("storyAspectSelect");
+      const portraitEl = document.getElementById("portraitAspectSelect");
+      if (storyEl) {
+        storyEl.addEventListener("mousedown", () => syncAspectDropdowns("story"));
+        storyEl.addEventListener("focus", () => syncAspectDropdowns("story"));
+      }
+      if (portraitEl) {
+        portraitEl.addEventListener("mousedown", () => syncAspectDropdowns("portrait"));
+        portraitEl.addEventListener("focus", () => syncAspectDropdowns("portrait"));
+      }
+    });
 
     function togglePromptExpand() {
       isPromptExpanded = !isPromptExpanded;
@@ -647,10 +684,6 @@
         : "🔒 gpt-image-2.5-sunburst";
       const imgSpecBadge = document.getElementById("lockedImageSpecBadge");
       if (imgSpecBadge) imgSpecBadge.classList.toggle("hidden", isVid);
-      const imgRatioBadge = document.getElementById("imageRatioLockedBadge");
-      if (imgRatioBadge) imgRatioBadge.classList.toggle("hidden", isVid);
-      const vidAspectSel = document.getElementById("videoAspectSelect");
-      if (vidAspectSel) vidAspectSel.classList.toggle("hidden", !isVid);
 
       document.getElementById("refLimitBadge").textContent = isVid
         ? (isH3 ? "(1st Frame / Ref Img)" : "(Max 1)")
@@ -667,8 +700,8 @@
         ? "<span>🎬 Video Studio Gallery</span>"
         : "<span>🖼️ Image Studio Gallery</span>";
       document.getElementById("gallerySub").textContent = isVid
-        ? "Showing only generated 9:16 videos (Wizzx.ai)"
-        : "Showing only generated 9:16 images (OpenAI Direct)";
+        ? "Showing generated videos (Wizzx.ai)"
+        : "Showing generated images (OpenAI Direct)";
 
       updateStatusUI();
       renderFilteredGallery();
@@ -723,13 +756,28 @@
     }
 
     async function handleH3SlotFile(e, slotKey) {
-      const file = (e.target.files || [])[0];
-      if (!file) return;
-      const cleanName = file.name.replace(/\.[^/.]+$/, "");
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
       if (slotKey === "refAudio") {
+        const file = files[0];
         const audioDataUrl = await readFileAsDataUrl(file);
         modeState.video.h3Slots.refAudio = { name: file.name, dataUrl: audioDataUrl };
+      } else if (slotKey === "refImages") {
+        const remaining = 2 - modeState.video.h3Slots.refImages.length;
+        if (remaining <= 0) {
+          modeState.video.h3Slots.refImages = [];
+        }
+        const slotsToFill = remaining > 0 ? remaining : 2;
+        for (const file of files.slice(0, slotsToFill)) {
+          const cleanName = file.name.replace(/\.[^/.]+$/, "");
+          const dataUrl = await compressImageFile(file);
+          const tempId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          modeState.video.h3Slots.refImages.push({ id: tempId, name: cleanName, dataUrl, thumbUrl: dataUrl });
+          saveAssetToCloud(cleanName, dataUrl, tempId, "video", "refImages");
+        }
       } else {
+        const file = files[0];
+        const cleanName = file.name.replace(/\.[^/.]+$/, "");
         const dataUrl = await compressImageFile(file);
         const tempId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         modeState.video.h3Slots[slotKey] = { id: tempId, name: cleanName, dataUrl, thumbUrl: dataUrl };
@@ -740,7 +788,16 @@
     }
 
     function clearH3Slot(slotKey) {
-      modeState.video.h3Slots[slotKey] = null;
+      if (slotKey === "refImages") {
+        modeState.video.h3Slots.refImages = [];
+      } else {
+        modeState.video.h3Slots[slotKey] = null;
+      }
+      renderRefGrid();
+    }
+
+    function removeH3RefImgAt(idx) {
+      modeState.video.h3Slots.refImages.splice(idx, 1);
       renderRefGrid();
     }
 
@@ -749,9 +806,9 @@
       if (!files.length) return;
       const targetMode = currentMode;
 
-      // If MiniMax-H3 is active in Video Studio, populate First Frame first, then Reference Image
+      // In MiniMax-H3 mode: 1st image -> Ref First Frame, next 2 images -> Reference Images (total 3 images!)
       if (targetMode === "video" && isMiniMaxH3Active()) {
-        for (const file of files.slice(0, 2)) {
+        for (const file of files.slice(0, 3)) {
           const dataUrl = await compressImageFile(file);
           const cleanName = file.name.replace(/\.[^/.]+$/, "");
           const tempId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -759,9 +816,12 @@
           if (!modeState.video.h3Slots.firstFrame) {
             modeState.video.h3Slots.firstFrame = entry;
             saveAssetToCloud(cleanName, dataUrl, tempId, "video", "firstFrame");
+          } else if (modeState.video.h3Slots.refImages.length < 2) {
+            modeState.video.h3Slots.refImages.push(entry);
+            saveAssetToCloud(cleanName, dataUrl, tempId, "video", "refImages");
           } else {
-            modeState.video.h3Slots.refImage = entry;
-            saveAssetToCloud(cleanName, dataUrl, tempId, "video", "refImage");
+            modeState.video.h3Slots.refImages[1] = entry;
+            saveAssetToCloud(cleanName, dataUrl, tempId, "video", "refImages");
           }
         }
         renderRefGrid();
@@ -809,7 +869,10 @@
         if (data.saved && data.ref) {
           savedLibraryRefs.unshift(data.ref);
           if (localIdToSync) {
-            if (h3SlotKey && modeState.video.h3Slots[h3SlotKey]?.id === localIdToSync) {
+            if (h3SlotKey === "refImages") {
+              const sIdx = modeState.video.h3Slots.refImages.findIndex((r) => r.id === localIdToSync);
+              if (sIdx >= 0) modeState.video.h3Slots.refImages[sIdx].id = data.ref.id;
+            } else if (h3SlotKey && modeState.video.h3Slots[h3SlotKey]?.id === localIdToSync) {
               modeState.video.h3Slots[h3SlotKey].id = data.ref.id;
             } else {
               const idx = modeState[targetMode].referenceImages.findIndex((r) => r.id === localIdToSync);
@@ -849,19 +912,24 @@
     }
 
     function getEffectiveDrawerMax() {
-      if (libraryPickerTargetH3Slot) return 1;
-      if (isMiniMaxH3Active()) return 2;
+      if (libraryPickerTargetH3Slot === "firstFrame") return 1;
+      if (libraryPickerTargetH3Slot === "refImages") return 2;
+      if (isMiniMaxH3Active()) return 3;
       return getMaxRefs();
     }
 
     function openLibraryDrawerForH3(slotKey) {
       libraryPickerTargetH3Slot = slotKey;
-      const existing = modeState.video.h3Slots[slotKey];
-      drawerTempSelection = existing ? [{ ...existing }] : [];
-      document.getElementById("drawerLimitHint").textContent =
-        slotKey === "firstFrame"
-          ? "Select Reference First Frame for MiniMax-H3"
-          : "Select Reference Image for MiniMax-H3";
+      if (slotKey === "refImages") {
+        drawerTempSelection = (modeState.video.h3Slots.refImages || []).map((item) => ({ ...item }));
+        document.getElementById("drawerLimitHint").textContent =
+          "Select up to 2 Reference Images for MiniMax-H3";
+      } else {
+        const existing = modeState.video.h3Slots.firstFrame;
+        drawerTempSelection = existing ? [{ ...existing }] : [];
+        document.getElementById("drawerLimitHint").textContent =
+          "Select 1 Reference First Frame for MiniMax-H3";
+      }
       renderLibraryGrid();
       document.getElementById("libraryDrawer").classList.remove("hidden");
     }
@@ -870,10 +938,12 @@
       libraryPickerTargetH3Slot = null;
       if (isMiniMaxH3Active()) {
         document.getElementById("drawerLimitHint").textContent =
-          "1st click = Ref First Frame, 2nd click = Reference Image";
+          "1st click = Ref First Frame, 2nd & 3rd clicks = Reference Images (Max 3)";
         const arr = [];
         if (modeState.video.h3Slots.firstFrame) arr.push({ ...modeState.video.h3Slots.firstFrame });
-        if (modeState.video.h3Slots.refImage) arr.push({ ...modeState.video.h3Slots.refImage });
+        for (const ri of (modeState.video.h3Slots.refImages || [])) {
+          arr.push({ ...ri });
+        }
         drawerTempSelection = arr;
       } else {
         document.getElementById("drawerLimitHint").textContent =
@@ -919,15 +989,21 @@
     }
 
     function confirmLibrarySelection() {
-      if (libraryPickerTargetH3Slot) {
-        modeState.video.h3Slots[libraryPickerTargetH3Slot] = drawerTempSelection[0] ? { ...drawerTempSelection[0] } : null;
+      if (libraryPickerTargetH3Slot === "firstFrame") {
+        modeState.video.h3Slots.firstFrame = drawerTempSelection[0] ? { ...drawerTempSelection[0] } : null;
+        renderRefGrid();
+        closeLibraryDrawer();
+        return;
+      }
+      if (libraryPickerTargetH3Slot === "refImages") {
+        modeState.video.h3Slots.refImages = drawerTempSelection.slice(0, 2).map((item) => ({ ...item }));
         renderRefGrid();
         closeLibraryDrawer();
         return;
       }
       if (isMiniMaxH3Active()) {
         modeState.video.h3Slots.firstFrame = drawerTempSelection[0] ? { ...drawerTempSelection[0] } : null;
-        modeState.video.h3Slots.refImage = drawerTempSelection[1] ? { ...drawerTempSelection[1] } : null;
+        modeState.video.h3Slots.refImages = drawerTempSelection.slice(1, 3).map((item) => ({ ...item }));
         renderRefGrid();
         closeLibraryDrawer();
         return;
@@ -1047,7 +1123,7 @@
 
     function clearAllRefs() {
       if (isMiniMaxH3Active()) {
-        modeState.video.h3Slots = { firstFrame: null, refImage: null, refAudio: null };
+        modeState.video.h3Slots = { firstFrame: null, refImages: [], refAudio: null };
       } else {
         modeState[currentMode].referenceImages = [];
       }
@@ -1066,17 +1142,18 @@
         if (h3Bar) h3Bar.classList.remove("hidden");
 
         const slots = modeState.video.h3Slots;
-        const activeCount = [slots.firstFrame, slots.refImage, slots.refAudio].filter(Boolean).length;
+        const refImgs = Array.isArray(slots.refImages) ? slots.refImages : [];
+        const totalMediaCount = (slots.firstFrame ? 1 : 0) + refImgs.length + (slots.refAudio ? 1 : 0);
 
         if (countPill) {
-          countPill.textContent = `📌 ${activeCount} / 3 H3 Refs`;
-          countPill.className = activeCount > 0
+          countPill.textContent = `📌 ${(slots.firstFrame ? 1 : 0) + refImgs.length} / 3 Imgs${slots.refAudio ? " + Audio" : ""}`;
+          countPill.className = totalMediaCount > 0
             ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#c6ff42]/15 border border-[#c6ff42]/50 text-[#c6ff42]"
             : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400";
         }
-        if (promptClearBtn) promptClearBtn.classList.toggle("hidden", activeCount === 0);
+        if (promptClearBtn) promptClearBtn.classList.toggle("hidden", totalMediaCount === 0);
 
-        // Render Slot 1: First Frame
+        // Slot 1: Ref First Frame (1 image)
         const ffThumb = document.getElementById("h3FirstFrameThumb");
         const ffLabel = document.getElementById("h3FirstFrameLabel");
         const ffClear = document.getElementById("h3FirstFrameClear");
@@ -1090,21 +1167,29 @@
           ffClear.classList.add("hidden");
         }
 
-        // Render Slot 2: Reference Image
+        // Slot 2: Reference Images (up to 2 images)
         const riThumb = document.getElementById("h3RefImgThumb");
         const riLabel = document.getElementById("h3RefImgLabel");
         const riClear = document.getElementById("h3RefImgClear");
-        if (slots.refImage) {
-          riThumb.innerHTML = `<img src="${slots.refImage.thumbUrl || slots.refImage.dataUrl}" class="w-full h-full object-cover" />`;
-          riLabel.textContent = slots.refImage.name || "Ref Image Ready";
+        if (refImgs.length > 0) {
+          riThumb.innerHTML = refImgs
+            .map(
+              (imgItem, idx) => `
+              <div class="relative w-8 h-8 rounded-lg overflow-hidden border border-[#c6ff42]/60 bg-black shrink-0" onclick="event.stopPropagation(); removeH3RefImgAt(${idx})" title="Click to remove ${imgItem.name || ""}">
+                <img src="${imgItem.thumbUrl || imgItem.dataUrl}" class="w-full h-full object-cover" />
+                <span class="absolute bottom-0 left-0 px-1 bg-black/85 text-[7px] font-bold text-[#c6ff42]">#${idx + 1}</span>
+              </div>`
+            )
+            .join("");
+          riLabel.textContent = refImgs.map((x) => x.name).join(", ");
           riClear.classList.remove("hidden");
         } else {
-          riThumb.innerHTML = "👤";
-          riLabel.textContent = "+ Upload or Library";
+          riThumb.innerHTML = `<div class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42]">👤</div>`;
+          riLabel.textContent = "+ Upload 2 or Library";
           riClear.classList.add("hidden");
         }
 
-        // Render Slot 3: Reference Audio
+        // Slot 3: Reference Audio
         const raLabel = document.getElementById("h3RefAudioLabel");
         const raClear = document.getElementById("h3RefAudioClear");
         if (slots.refAudio) {
@@ -1175,8 +1260,10 @@
         };
         if (!modeState.video.h3Slots.firstFrame) {
           modeState.video.h3Slots.firstFrame = entry;
+        } else if (modeState.video.h3Slots.refImages.length < 2) {
+          modeState.video.h3Slots.refImages.push(entry);
         } else {
-          modeState.video.h3Slots.refImage = entry;
+          modeState.video.h3Slots.refImages[1] = entry;
         }
         renderRefGrid();
         return;
@@ -1349,11 +1436,12 @@
       const videoModel = document.getElementById("videoModelSelect")?.value || "minimax-h3";
       const isH3Job = jobMode === "video" && videoModel === "minimax-h3";
       const resolutionVal = isH3Job ? "768p" : (document.getElementById("resolutionSelect")?.value || "480p");
-      const aspectRatioVal = jobMode === "video" ? (document.getElementById("videoAspectSelect")?.value || "9:16") : "9:16";
+      const aspectRatioVal = selectedAspectRatio || "9:16";
 
       const h3Slots = modeState.video.h3Slots;
+      const h3RefImgs = Array.isArray(h3Slots.refImages) ? h3Slots.refImages : [];
       const previewThumb = isH3Job
-        ? (h3Slots.firstFrame?.thumbUrl || h3Slots.firstFrame?.dataUrl || h3Slots.refImage?.thumbUrl || h3Slots.refImage?.dataUrl || "")
+        ? (h3Slots.firstFrame?.thumbUrl || h3Slots.firstFrame?.dataUrl || h3RefImgs[0]?.thumbUrl || h3RefImgs[0]?.dataUrl || "")
         : (selectedRefs[0]?.thumbUrl || selectedRefs[0]?.dataUrl || "");
 
       const jobId = `imgjob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -1380,8 +1468,7 @@
             ? {
                 firstFrameId: h3Slots.firstFrame?.id || "",
                 firstFrameDataUrl: h3Slots.firstFrame?.dataUrl || "",
-                subjectImageId: h3Slots.refImage?.id || "",
-                subjectImageDataUrl: h3Slots.refImage?.dataUrl || "",
+                subjectImages: h3RefImgs.map((r) => ({ id: r.id || "", dataUrl: r.dataUrl || "" })),
                 audioDataUrl: h3Slots.refAudio?.dataUrl || ""
               }
             : {}),
@@ -1448,7 +1535,8 @@
                 resolutionVal,
                 videoModel,
                 "wizzx",
-                activeRefIds
+                activeRefIds,
+                aspectRatioVal
               )
             )
           );
@@ -1462,7 +1550,7 @@
       }
     }
 
-    async function pollTask(taskId, jobMode, prompt, meta, durationVal, resolutionVal, videoModel, provider, usedRefIds = []) {
+    async function pollTask(taskId, jobMode, prompt, meta, durationVal, resolutionVal, videoModel, provider, usedRefIds = [], aspectRatioVal = "9:16") {
       for (let i = 0; i < 90; i++) {
         await new Promise((r) => setTimeout(r, 3000));
         const res = await fetch("/.netlify/functions/studio", {
@@ -1479,7 +1567,7 @@
             prompt,
             referenceIds: usedRefIds,
             model: videoModel,
-            meta: meta || `${durationVal}s • ${resolutionVal} • 9:16`
+            meta: meta || `${durationVal}s • ${resolutionVal} • ${aspectRatioVal}`
           })
         });
         const rawText = await res.text();
@@ -1518,7 +1606,6 @@
         return;
       }
 
-      // Same-origin binary attachment endpoint guarantees 100% direct download (never opens a blank/external tab!)
       const dlUrl = `/.netlify/functions/studio/media/${encodeURIComponent(item.id)}.${ext}?dl=1`;
       const a = document.createElement("a");
       a.href = dlUrl;
@@ -1747,7 +1834,7 @@
               item.type === "video"
                 ? `<video src="${item.url}" controls loop preload="metadata" playsinline class="w-full h-full object-cover"></video>`
                 : item.url && item.url.startsWith("data:")
-                ? `<img src="${item.url}" onclick="openPreviewModal('${item.id}')" class="w-full h-full object-cover cursor-zoom-in" title="Click for Fullscreen 9:16 Preview" />`
+                ? `<img src="${item.url}" onclick="openPreviewModal('${item.id}')" class="w-full h-full object-cover cursor-zoom-in" title="Click for Fullscreen Preview" />`
                 : `
                   <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-200">
                     <div class="w-7 h-7 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
@@ -1756,7 +1843,7 @@
                   <img src="${item.url}" onclick="openPreviewModal('${item.id}')"
                     onload="const el=document.getElementById('loader_${item.id}'); if(el) el.remove(); this.classList.remove('opacity-0');"
                     onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class='text-[10px] text-rose-400'>Preview unavailable</span>';"
-                    class="w-full h-full object-cover opacity-0 transition-opacity duration-300 cursor-zoom-in" title="Click for Fullscreen 9:16 Preview" />
+                    class="w-full h-full object-cover opacity-0 transition-opacity duration-300 cursor-zoom-in" title="Click for Fullscreen Preview" />
                 `
             }
             <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/80 border border-[#c6ff42]/35 text-[#c6ff42] backdrop-blur pointer-events-none">
@@ -1764,7 +1851,7 @@
             </span>
             <button type="button" onclick="openPreviewModal('${item.id}')"
               class="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-black/80 hover:bg-[#c6ff42] border border-[#c6ff42]/45 text-[#c6ff42] hover:text-[#181818] text-xs font-extrabold flex items-center justify-center backdrop-blur transition cursor-pointer"
-              title="Fullscreen 9:16 View">
+              title="Fullscreen View">
               ⛶
             </button>
           </div>
@@ -1821,7 +1908,9 @@
       const dlBtn = document.getElementById("previewDownloadBtn");
 
       const isVid = item.type === "video";
-      badge.textContent = isVid ? "🎬 9:16 Video Preview" : "🖼️ 9:16 Image Preview";
+      const is3x4 = (item.meta || "").includes("3:4");
+      const aspectCls = is3x4 ? "aspect-[3/4]" : "aspect-[9/16]";
+      badge.textContent = isVid ? `🎬 ${is3x4 ? "3:4" : "9:16"} Video Preview` : `🖼️ ${is3x4 ? "3:4" : "9:16"} Image Preview`;
       metaEl.textContent = item.meta || "9:16";
       promptEl.textContent = item.prompt || "";
       dlBtn.dataset.mediaId = item.id;
@@ -1829,12 +1918,12 @@
       if (isVid) {
         container.innerHTML = `
           <video src="${item.url}" controls autoplay loop playsinline
-            class="max-h-[78vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl"></video>
+            class="max-h-[78vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl"></video>
         `;
       } else {
         container.innerHTML = `
           <img src="${item.url}"
-            class="max-h-[80vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl" />
+            class="max-h-[80vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl" />
         `;
       }
 

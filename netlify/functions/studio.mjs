@@ -571,18 +571,31 @@ export default async (req) => {
           if (!rawFirstFrame && body.firstFrameId) {
             rawFirstFrame = await resolveStoredIdToDataUrl(body.firstFrameId);
           }
-          let rawRefImage = body.subjectImageDataUrl || "";
-          if (!rawRefImage && body.subjectImageId) {
-            rawRefImage = await resolveStoredIdToDataUrl(body.subjectImageId);
+
+          // Resolve up to 2 Reference Images (Slot 2 supports 2 reference images -> total 3 images with First Frame)
+          const rawSubjImgs = Array.isArray(body.subjectImages) ? body.subjectImages.slice(0, 2) : [];
+          if (rawSubjImgs.length === 0 && (body.subjectImageDataUrl || body.subjectImageId)) {
+            rawSubjImgs.push({ id: body.subjectImageId || "", dataUrl: body.subjectImageDataUrl || "" });
           }
+
+          const resolvedSubjDataUrls = [];
+          for (const item of rawSubjImgs) {
+            let d = item?.dataUrl || "";
+            if (!d && item?.id) {
+              d = await resolveStoredIdToDataUrl(item.id);
+            }
+            if (d) resolvedSubjDataUrls.push(d);
+          }
+
           const rawRefAudio = body.audioDataUrl || "";
 
-          const [firstFrameUrl, refImageUrl, refAudioUrl] = await Promise.all([
+          const [firstFrameUrl, refImageUrls, refAudioUrl] = await Promise.all([
             stageMediaToPublicUrl(rawFirstFrame, "h3frame"),
-            stageMediaToPublicUrl(rawRefImage, "h3refimg"),
+            Promise.all(resolvedSubjDataUrls.map((d, idx) => stageMediaToPublicUrl(d, `h3refimg${idx + 1}`))),
             stageMediaToPublicUrl(rawRefAudio, "h3audio")
           ]);
 
+          const validRefImageUrls = refImageUrls.filter(Boolean);
           const duration = Math.min(Math.max(Number(body.duration) || 6, 4), 30);
           const resolution = "768p";
 
@@ -593,7 +606,15 @@ export default async (req) => {
             aspect_ratio: resolvedAspectRatio,
             generate_audio: body.audio !== false,
             ...(firstFrameUrl ? { first_frame_image: firstFrameUrl, image_url: firstFrameUrl } : {}),
-            ...(refImageUrl ? { reference_image: refImageUrl, subject_reference: refImageUrl, image_urls: [refImageUrl] } : {}),
+            ...(validRefImageUrls.length > 0
+              ? {
+                  reference_image: validRefImageUrls[0],
+                  reference_images: validRefImageUrls,
+                  subject_reference: validRefImageUrls[0],
+                  subject_references: validRefImageUrls,
+                  image_urls: validRefImageUrls
+                }
+              : {}),
             ...(refAudioUrl ? { reference_audio: refAudioUrl, audio_url: refAudioUrl } : {})
           };
 
@@ -618,7 +639,7 @@ export default async (req) => {
           if (taskId) {
             const refTags = [
               firstFrameUrl ? "1st Frame" : "",
-              refImageUrl ? "Ref Img" : "",
+              validRefImageUrls.length > 0 ? `${validRefImageUrls.length} Ref Img` : "",
               refAudioUrl ? "Ref Audio" : ""
             ].filter(Boolean);
             return Response.json({
@@ -678,7 +699,7 @@ export default async (req) => {
           return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         }
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (UNCHANGED!)
+        // IMAGE STUDIO -> Official OpenAI API (Supports Story 9:16 & Portrait 3:4)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -694,6 +715,8 @@ export default async (req) => {
           const refEntries = await resolveAllRefEntries(16);
           const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
           const resolvedModel = "gpt-image-2.5-sunburst";
+          const allowedRatios = ["9:16", "3:4"];
+          const resolvedAspectRatio = allowedRatios.includes(body.aspectRatio) ? body.aspectRatio : "9:16";
           const lockedSize = "1024x1536";
           const lockedQuality = "low";
 
@@ -705,25 +728,23 @@ export default async (req) => {
           };
 
           let finalPrompt = body.prompt;
+          if (resolvedAspectRatio === "3:4") {
+            finalPrompt = `[Aspect Ratio: 3:4 Portrait composition]
+${finalPrompt}`;
+          }
           if (refEntries.length > 0) {
             const mappingLines = refEntries
               .map(
                 (entry) =>
                   `• ${ordLabel(entry.index)} image (Reference Image #${entry.index}) = "${entry.name}". Render the exact character, face, species, crown/accessories, and outfit from Reference Image #${entry.index} wherever the prompt says "${ordLabel(entry.index)} image character" or "${entry.name}".`
               )
-              .join("
-");
+              .join("\n");
 
-            finalPrompt = `${body.prompt}
-
-[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:
-${mappingLines}
-Place EVERY numbered character in their exact described position and role, distinct from background extras.`;
+            finalPrompt = `${finalPrompt}\n\n[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role, distinct from background extras.`;
           }
 
           if (body.strictPrompt !== false) {
-            finalPrompt += `
-[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
+            finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
           async function generateOneViaResponsesApi() {
@@ -891,7 +912,7 @@ Place EVERY numbered character in their exact described position and role, disti
               url: lightweightUrl,
               prompt: body.prompt,
               model: resolvedModel,
-              meta: `9:16 • 1K • Low • ${resolvedModel}${refEntries.length ? " • " + refEntries.length + " Refs" : ""}`,
+              meta: `${resolvedAspectRatio} • 1K • Low • ${resolvedModel}${refEntries.length ? " • " + refEntries.length + " Refs" : ""}`,
               referenceIds: persistedRefIds.slice(0, 16),
               createdAt: Date.now()
             };
