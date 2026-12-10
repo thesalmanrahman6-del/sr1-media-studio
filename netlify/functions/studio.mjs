@@ -584,7 +584,6 @@ export default async (req) => {
             rawFirstFrame = await resolveStoredIdToDataUrl(body.firstFrameId);
           }
 
-          // Resolve up to 2 Reference Images (Slot 2 supports 2 reference images -> total 3 images with First Frame)
           const rawSubjImgs = Array.isArray(body.subjectImages) ? body.subjectImages.slice(0, 2) : [];
           if (rawSubjImgs.length === 0 && (body.subjectImageDataUrl || body.subjectImageId)) {
             rawSubjImgs.push({ id: body.subjectImageId || "", dataUrl: body.subjectImageDataUrl || "" });
@@ -741,8 +740,7 @@ export default async (req) => {
 
           let finalPrompt = body.prompt;
           if (resolvedAspectRatio === "3:4") {
-            finalPrompt = `[Aspect Ratio: 3:4 Portrait composition]
-${finalPrompt}`;
+            finalPrompt = `[Aspect Ratio: 3:4 Portrait composition]\n${finalPrompt}`;
           }
           if (refEntries.length > 0) {
             const mappingLines = refEntries
@@ -750,19 +748,13 @@ ${finalPrompt}`;
                 (entry) =>
                   `• ${ordLabel(entry.index)} image (Reference Image #${entry.index}) = "${entry.name}". Render the exact character, face, species, crown/accessories, and outfit from Reference Image #${entry.index} wherever the prompt says "${ordLabel(entry.index)} image character" or "${entry.name}".`
               )
-              .join("
-");
+              .join("\n");
 
-            finalPrompt = `${finalPrompt}
-
-[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:
-${mappingLines}
-Place EVERY numbered character in their exact described position and role, distinct from background extras.`;
+            finalPrompt = `${finalPrompt}\n\n[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role, distinct from background extras.`;
           }
 
           if (body.strictPrompt !== false) {
-            finalPrompt += `
-[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
+            finalPrompt += `\n[Strict Visual Adherence: Follow every clothing type, collar, crown, fabric, color, and pose detail literally as written. Keep collared button-up shirts strictly distinct from t-shirts/tees and preserve exact colors and character identity from each numbered reference image.]`;
           }
 
           async function generateOneViaResponsesApi() {

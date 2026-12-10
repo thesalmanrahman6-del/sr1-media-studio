@@ -88,7 +88,7 @@
   <!-- Side Drawer: Uploaded Reference Image & Characters (Wider 2-column Large Cards + Delete All!) -->
   <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex">
     <div onclick="closeLibraryDrawer()" class="flex-1 bg-black/75 backdrop-blur-sm"></div>
-    <div class="w-full max-w-xl bg-[#161616] border-l border-[#c6ff42]/30 h-full flex flex-col shadow-2xl relative z-50">
+    <div class="w-full max-w-2xl bg-[#161616] border-l border-[#c6ff42]/30 h-full flex flex-col shadow-2xl relative z-50">
       <div class="p-4 border-b border-[#c6ff42]/20 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -100,7 +100,7 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button type="button" id="deleteAllRefsBtn" onclick="deleteAllLibraryRefs()"
-            class="hidden px-3 py-1.5 rounded-xl bg-rose-950/80 hover:bg-rose-600 border border-rose-500/45 text-[11px] font-bold text-rose-200 hover:text-white transition cursor-pointer"
+            class="px-3.5 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-600 border border-rose-500/60 text-xs font-extrabold text-rose-200 hover:text-white transition cursor-pointer shadow"
             title="Permanently delete all saved reference images">
             🗑️ Delete All
           </button>
