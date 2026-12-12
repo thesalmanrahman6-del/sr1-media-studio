@@ -9,9 +9,41 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
-      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      background-color: #e7ecf3;
+      background-image:
+        radial-gradient(at 15% 0%, rgba(163, 230, 53, 0.14) 0px, transparent 42%),
+        radial-gradient(at 88% 8%, rgba(56, 189, 248, 0.12) 0px, transparent 45%),
+        radial-gradient(#cbd5e1 0.85px, transparent 0.85px);
+      background-size: 100% 100%, 100% 100%, 20px 20px;
       color: #0f172a;
       font-family: system-ui, -apple-system, sans-serif;
+    }
+    .studio-card-depth {
+      box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 6px 16px -4px rgba(15, 23, 42, 0.08),
+        0 0 0 1px rgba(15, 23, 42, 0.06);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+    }
+    .studio-card-depth:hover {
+      transform: translateY(-3px);
+      box-shadow:
+        0 4px 10px -2px rgba(15, 23, 42, 0.07),
+        0 18px 34px -8px rgba(15, 23, 42, 0.15),
+        0 0 0 1px rgba(22, 163, 74, 0.38);
+    }
+    .floating-dock-depth {
+      box-shadow:
+        0 20px 50px -12px rgba(15, 23, 42, 0.22),
+        0 6px 18px -4px rgba(15, 23, 42, 0.09),
+        0 0 0 1px rgba(148, 163, 184, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .modal-depth {
+      box-shadow:
+        0 32px 70px -16px rgba(15, 23, 42, 0.35),
+        0 10px 24px -6px rgba(15, 23, 42, 0.14),
+        0 0 0 1px rgba(148, 163, 184, 0.3);
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #f1f5f9; }
@@ -37,7 +69,7 @@
 
   <!-- PIN Lock Gate Screen (Clean White Theme) -->
   <div id="pinGate" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="max-w-sm w-full bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-6 shadow-2xl">
+    <div class="max-w-sm w-full bg-white/95 backdrop-blur-xl rounded-3xl p-8 text-center space-y-6 modal-depth">
       <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-slate-200 shadow-md" />
       <div>
         <h2 class="text-xl font-extrabold text-slate-900">
@@ -88,7 +120,7 @@
   <!-- Characters Window Modal (Opens from Top-Right "Characters" Button — Fixed Natural Aspect Size, Never Shrinks!) -->
   <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
     <div onclick="closeLibraryDrawer()" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm"></div>
-    <div class="relative z-10 w-full max-w-5xl h-[86vh] bg-white border border-slate-200 rounded-3xl flex flex-col shadow-2xl overflow-hidden">
+    <div class="relative z-10 w-full max-w-5xl h-[86vh] bg-white rounded-3xl flex flex-col modal-depth overflow-hidden">
       <!-- Header -->
       <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/90 flex items-center justify-between gap-3 shrink-0">
         <div class="min-w-0">
@@ -125,7 +157,7 @@
       </div>
 
       <!-- Fixed-Size Responsive Grid (Cards keep exact full natural size & never shrink regardless of 10 or 200 images!) -->
-      <div class="flex-1 p-5 overflow-y-auto bg-slate-50/60">
+      <div class="flex-1 p-5 overflow-y-auto bg-[#e9eef5] shadow-inner">
         <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
       </div>
 
@@ -147,7 +179,7 @@
   </div>
 
   <!-- Top Navbar (Clean White Theme + Top-Right "Characters" Button) -->
-  <header class="h-14 border-b border-slate-200 bg-white/95 backdrop-blur-md px-5 flex items-center justify-between shrink-0 z-20 shadow-xs">
+  <header class="h-14 border-b border-slate-300/80 bg-white/95 backdrop-blur-xl px-5 flex items-center justify-between shrink-0 z-20 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)]">
     <div class="flex items-center gap-2.5">
       <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-xs" />
       <div>
@@ -159,7 +191,7 @@
     </div>
 
     <!-- Center Mode Switcher -->
-    <div class="flex bg-slate-100 p-1 rounded-2xl border border-slate-200 gap-1">
+    <div class="flex bg-slate-200/75 p-1 rounded-2xl border border-slate-300/70 shadow-inner gap-1">
       <button id="tabImage" onclick="switchMode('image')" class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#a3e635] text-slate-950 shadow-xs transition flex items-center gap-1.5 cursor-pointer">
         <span>🖼️ Image Studio</span>
         <span id="imageTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-slate-900 text-[10px] font-mono text-[#a3e635]">0</span>
@@ -223,8 +255,8 @@
     </main>
 
     <!-- Bottom Floating Prompt & Control Box (Clean White Theme, Characters button moved to top-right!) -->
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-10 pt-6 bg-gradient-to-t from-slate-100 via-slate-100/90 to-transparent">
-      <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-white/95 backdrop-blur-2xl border border-slate-200 shadow-[0_12px_40px_rgba(15,23,42,0.12)] p-3.5 space-y-2.5">
+    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-9 pt-8 bg-gradient-to-t from-[#dde4ee] via-[#e7ecf3]/85 to-transparent">
+      <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-white/98 backdrop-blur-2xl floating-dock-depth p-3.5 space-y-2.5">
 
         <!-- Row 1: Top Status Strip + Two Aspect Ratio Dropdown Menus (Story 9:16 & Portrait 3:4) -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -337,7 +369,7 @@
         </div>
 
         <!-- Row 2: Main Prompt Textarea + Expand/Collapse Button + Generate Button -->
-        <div class="flex items-end gap-2 bg-slate-50 border border-slate-200 focus-within:border-emerald-500 rounded-2xl p-2.5 transition">
+        <div class="flex items-end gap-2 bg-slate-100/90 border border-slate-300/85 shadow-inner focus-within:bg-white focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/10 rounded-2xl p-2.5 transition">
           <textarea id="promptInput" rows="2"
             oninput="syncCurrentPromptToState()"
             onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); generateMedia(); }"
@@ -1149,10 +1181,10 @@
           const imgSrc = item.thumbUrl || item.dataUrl;
           return `
             <div onclick="toggleSelectLibraryItem('${item.id}')"
-              class="rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-white shadow-xs hover:shadow-md ${
+              class="rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-white studio-card-depth ${
                 isSelected
                   ? "border-emerald-600 ring-2 ring-[#a3e635]"
-                  : "border-slate-200 hover:border-emerald-400"
+                  : "border-slate-200/90 hover:border-emerald-500"
               }">
               <div class="aspect-[3/4] w-full bg-slate-100 relative overflow-hidden">
                 <img src="${imgSrc}" class="w-full h-full object-cover object-top" />
@@ -1832,8 +1864,8 @@
         grid.innerHTML = Array.from({ length: 5 })
           .map(
             () => `
-          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
-            <div class="aspect-[9/16] bg-slate-100 relative overflow-hidden">
+          <div class="bg-white rounded-2xl overflow-hidden flex flex-col studio-card-depth">
+            <div class="aspect-[9/16] bg-[#dfe6ef] relative overflow-hidden border-b border-slate-200/80">
               <div class="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent shimmer-bar"></div>
             </div>
             <div class="p-3.5 space-y-2">
@@ -1885,8 +1917,8 @@
 
       const itemCards = filtered.map(
         (item) => `
-        <div class="bg-white border border-slate-200 hover:border-emerald-500 rounded-2xl overflow-hidden flex flex-col shadow-xs hover:shadow-md transition group">
-          <div class="aspect-[9/16] bg-slate-100 relative overflow-hidden">
+        <div class="bg-white rounded-2xl overflow-hidden flex flex-col studio-card-depth group">
+          <div class="aspect-[9/16] bg-[#dfe6ef] relative overflow-hidden border-b border-slate-200/80">
             ${
               item.type === "video"
                 ? `<video src="${item.url}" controls loop preload="metadata" playsinline class="w-full h-full object-cover"></video>`

@@ -1,6 +1,6 @@
 {
   "name": "sr1-media-studio",
-  "version": "7.2.0",
+  "version": "7.3.0",
   "private": true,
   "dependencies": {
     "@netlify/blobs": "^8.1.0"
