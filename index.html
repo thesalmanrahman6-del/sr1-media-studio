@@ -89,7 +89,7 @@
     </div>
   </div>
 
-  <!-- Fullscreen Lightbox Preview Modal -->
+  <!-- Fullscreen Lightbox Preview Modal (Fits exact media aspect ratio with zero black letterboxing bars!) -->
   <div id="previewModal" onclick="if(event.target===this) closePreviewModal()"
     class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xl flex flex-col items-center justify-center p-4 sm:p-6">
     <div class="w-full max-w-4xl flex items-center justify-between mb-3 px-1">
@@ -254,11 +254,11 @@
       </div>
     </main>
 
-    <!-- Bottom Floating Prompt & Control Box (Locked 9:16 across both Image Studio & Video Studio!) -->
+    <!-- Bottom Floating Prompt & Control Box -->
     <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-9 pt-8 bg-gradient-to-t from-[#dde4ee] via-[#e7ecf3]/85 to-transparent">
       <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-white/98 backdrop-blur-2xl floating-dock-depth p-3.5 space-y-2.5">
 
-        <!-- Row 1: Top Status Strip (Locked 9:16 only, Portrait 3:4 removed) -->
+        <!-- Row 1: Top Status Strip -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
@@ -289,10 +289,10 @@
           </div>
         </div>
 
-        <!-- Serial Reference Image Strip (Image Studio & Seedance 2.0 Mini) -->
+        <!-- Serial Reference Image Strip -->
         <div id="refGrid" class="hidden flex items-center gap-2 overflow-x-auto pb-1 px-1"></div>
 
-        <!-- MiniMax-H3 Dedicated 3 Reference Slots: First Frame | Reference Image | Reference Audio -->
+        <!-- MiniMax-H3 Dedicated 3 Reference Slots -->
         <div id="h3RefSlotsBar" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2 px-1">
           <!-- Slot 1: Reference First Frame -->
           <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 px-2.5 py-1.5 transition">
@@ -317,7 +317,7 @@
             </div>
           </div>
 
-          <!-- Slot 2: Reference Images (Up to 2 images -> Total 3 with First Frame) -->
+          <!-- Slot 2: Reference Images (Max 2) -->
           <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 px-2.5 py-1.5 transition">
             <input type="file" id="h3RefImgInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleH3SlotFile(event, 'refImages')" />
             <div onclick="document.getElementById('h3RefImgInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
@@ -1955,15 +1955,16 @@
       promptEl.textContent = item.prompt || "";
       dlBtn.dataset.mediaId = item.id;
 
+      // Render at exact natural media aspect ratio (max-h-[80vh] w-auto) so ZERO top/bottom black bars ever appear!
       if (isVid) {
         container.innerHTML = `
           <video src="${item.url}" controls autoplay loop playsinline
-            class="max-h-[78vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-white/25 bg-black shadow-2xl"></video>
+            class="max-h-[78vh] max-w-[92vw] w-auto h-auto rounded-2xl border border-white/25 shadow-2xl"></video>
         `;
       } else {
         container.innerHTML = `
           <img src="${item.url}"
-            class="max-h-[80vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-white/25 bg-black shadow-2xl" />
+            class="max-h-[80vh] max-w-[92vw] w-auto h-auto rounded-2xl border border-white/25 shadow-2xl" />
         `;
       }
 

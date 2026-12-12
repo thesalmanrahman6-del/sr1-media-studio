@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import Jimp from "jimp";
 
 function parseDataUrl(dataUrl) {
   const match = dataUrl.match(/^data:([a-zA-Z0-9+.-]+\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
@@ -18,6 +19,41 @@ function dataUrlToBlob(dataUrl) {
     blob: new Blob([buffer], { type: mimeType }),
     filename: `ref.${ext}`
   };
+}
+
+// Auto-crop any generated image (e.g. OpenAI 1024x1536 2:3) to exact 9:16 (864x1536) with zero black bars!
+async function normalizeImageToExact9x16(rawDataUrl) {
+  try {
+    if (!rawDataUrl || !rawDataUrl.startsWith("data:")) return rawDataUrl;
+    const { buffer } = parseDataUrl(rawDataUrl);
+    const img = await Jimp.read(buffer);
+    const w = img.bitmap.width;
+    const h = img.bitmap.height;
+    const targetRatio = 9 / 16;
+    const currentRatio = w / h;
+
+    if (Math.abs(currentRatio - targetRatio) < 0.005) {
+      return rawDataUrl;
+    }
+
+    if (currentRatio > targetRatio) {
+      // Image is wider than 9:16 (e.g. 1024x1536 -> crop center width to 864x1536)
+      const targetW = Math.round(h * targetRatio);
+      const cropX = Math.max(0, Math.floor((w - targetW) / 2));
+      img.crop(cropX, 0, targetW, h);
+    } else {
+      // Image is taller than 9:16 -> crop height
+      const targetH = Math.round(w / targetRatio);
+      const cropY = Math.max(0, Math.floor((h - targetH) / 2));
+      img.crop(0, cropY, w, targetH);
+    }
+
+    const outBuffer = await img.getBufferAsync(Jimp.MIME_PNG);
+    return `data:image/png;base64,${outBuffer.toString("base64")}`;
+  } catch (err) {
+    console.warn("9:16 normalize fallback:", err.message);
+    return rawDataUrl;
+  }
 }
 
 async function fetchExternalUrlToDataUrl(imageUrl) {
@@ -709,7 +745,7 @@ export default async (req) => {
           return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         }
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (Locked 9:16 | 1K | Low)
+        // IMAGE STUDIO -> Official OpenAI API + Auto-normalize output to exact 9:16 (864x1536) with zero black bars!
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -736,7 +772,7 @@ export default async (req) => {
             return `${n}th`;
           };
 
-          let finalPrompt = body.prompt;
+          let finalPrompt = `${body.prompt}\n\n[Full-Bleed 9:16 Vertical Framing: Compose the scene cleanly centered for a tall 9:16 vertical frame, filling edge-to-edge with no black bars, borders, or letterboxing.]`;
           if (refEntries.length > 0) {
             const mappingLines = refEntries
               .map(
@@ -745,7 +781,7 @@ export default async (req) => {
               )
               .join("\n");
 
-            finalPrompt = `${finalPrompt}\n\n[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role, distinct from background extras.`;
+            finalPrompt += `\n\n[MANDATORY CHARACTER REFERENCE ORDER — DO NOT SWAP]:\n${mappingLines}\nPlace EVERY numbered character in their exact described position and role, distinct from background extras.`;
           }
 
           if (body.strictPrompt !== false) {
@@ -883,6 +919,11 @@ export default async (req) => {
             return Response.json({ error: errMsg }, { status: 500 });
           }
 
+          // Normalize every generated image to exact 9:16 (864x1536) so there are NEVER top/bottom black bars!
+          const normalizedDataUrls = await Promise.all(
+            generatedDataUrls.map((d) => normalizeImageToExact9x16(d))
+          );
+
           const persistedRefIds = [];
           for (const entry of refEntries) {
             if (entry.id && (entry.id.startsWith("ref_") || entry.id.startsWith("media_"))) {
@@ -901,7 +942,7 @@ export default async (req) => {
 
           const savedRecords = [];
           const lightweightRecords = [];
-          for (const rawDataUrl of generatedDataUrls) {
+          for (const rawDataUrl of normalizedDataUrls) {
             const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             const lightweightUrl = rawDataUrl.startsWith("data:")
               ? `/.netlify/functions/studio/media/${id}.png`
