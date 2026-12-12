@@ -562,7 +562,7 @@ export default async (req) => {
       }
 
       if (isVideo) {
-        // VIDEO STUDIO -> Wizzx.ai (Default: minimax-h3 @ 768p up to 30s | Secondary: seedance-2.0-mini)
+        // VIDEO STUDIO -> Wizzx.ai (Locked 9:16 | Default: minimax-h3 @ 768p up to 30s | Secondary: seedance-2.0-mini)
         let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
         rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
         const wizzxKey = process.env.WIZZX_API_KEY;
@@ -575,8 +575,7 @@ export default async (req) => {
         }
 
         const videoModel = body.videoModel === "seedance-2.0-mini" ? "seedance-2.0-mini" : "minimax-h3";
-        const allowedRatios = ["9:16", "3:4"];
-        const resolvedAspectRatio = allowedRatios.includes(body.aspectRatio) ? body.aspectRatio : "9:16";
+        const resolvedAspectRatio = "9:16";
 
         if (videoModel === "minimax-h3") {
           let rawFirstFrame = body.firstFrameDataUrl || "";
@@ -710,7 +709,7 @@ export default async (req) => {
           return Response.json({ error: "Task ID পাওয়া যায়নি", raw: data }, { status: 500 });
         }
       } else {
-        // IMAGE STUDIO -> Official OpenAI API (Supports Story 9:16 & Portrait 3:4)
+        // IMAGE STUDIO -> Official OpenAI API (Locked 9:16 | 1K | Low)
         const openaiKey = process.env.OPENAI_API_KEY;
         if (!openaiKey) {
           return Response.json(
@@ -726,8 +725,7 @@ export default async (req) => {
           const refEntries = await resolveAllRefEntries(16);
           const batchCount = Math.min(Math.max(Number(body.count) || 1, 1), 4);
           const resolvedModel = "gpt-image-2.5-sunburst";
-          const allowedRatios = ["9:16", "3:4"];
-          const resolvedAspectRatio = allowedRatios.includes(body.aspectRatio) ? body.aspectRatio : "9:16";
+          const resolvedAspectRatio = "9:16";
           const lockedSize = "1024x1536";
           const lockedQuality = "low";
 
@@ -739,9 +737,6 @@ export default async (req) => {
           };
 
           let finalPrompt = body.prompt;
-          if (resolvedAspectRatio === "3:4") {
-            finalPrompt = `[Aspect Ratio: 3:4 Portrait composition]\n${finalPrompt}`;
-          }
           if (refEntries.length > 0) {
             const mappingLines = refEntries
               .map(

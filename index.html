@@ -67,7 +67,7 @@
 </head>
 <body class="h-screen flex flex-col overflow-hidden selection:bg-[#a3e635] selection:text-slate-950">
 
-  <!-- PIN Lock Gate Screen (Clean White Theme) -->
+  <!-- PIN Lock Gate Screen -->
   <div id="pinGate" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-md flex items-center justify-center p-4">
     <div class="max-w-sm w-full bg-white/95 backdrop-blur-xl rounded-3xl p-8 text-center space-y-6 modal-depth">
       <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-slate-200 shadow-md" />
@@ -95,7 +95,7 @@
     <div class="w-full max-w-4xl flex items-center justify-between mb-3 px-1">
       <div class="flex items-center gap-2">
         <span id="previewTypeBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-white text-slate-900 shadow">
-          🖼️ Preview
+          🖼️ 9:16 Preview
         </span>
         <span id="previewMetaText" class="text-[11px] font-mono text-slate-300 hidden sm:inline"></span>
       </div>
@@ -117,7 +117,7 @@
     <p id="previewPromptText" class="max-w-2xl text-center text-xs text-slate-200 mt-3 line-clamp-2 px-4"></p>
   </div>
 
-  <!-- Characters Window Modal (Opens from Top-Right "Characters" Button — Fixed Natural Aspect Size, Never Shrinks!) -->
+  <!-- Characters Window Modal -->
   <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
     <div onclick="closeLibraryDrawer()" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm"></div>
     <div class="relative z-10 w-full max-w-5xl h-[86vh] bg-white rounded-3xl flex flex-col modal-depth overflow-hidden">
@@ -156,7 +156,7 @@
         <input type="file" id="libUploadInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="uploadToLibrary(event)" />
       </div>
 
-      <!-- Fixed-Size Responsive Grid (Cards keep exact full natural size & never shrink regardless of 10 or 200 images!) -->
+      <!-- Fixed-Size Responsive Grid -->
       <div class="flex-1 p-5 overflow-y-auto bg-[#e9eef5] shadow-inner">
         <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
       </div>
@@ -178,7 +178,7 @@
     </div>
   </div>
 
-  <!-- Top Navbar (Clean White Theme + Top-Right "Characters" Button) -->
+  <!-- Top Navbar -->
   <header class="h-14 border-b border-slate-300/80 bg-white/95 backdrop-blur-xl px-5 flex items-center justify-between shrink-0 z-20 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.08)]">
     <div class="flex items-center gap-2.5">
       <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-xs" />
@@ -229,7 +229,7 @@
             <h2 id="galleryHeading" class="text-base font-extrabold text-slate-900 flex items-center gap-2">
               <span>🖼️ Image Studio Gallery</span>
             </h2>
-            <p id="gallerySub" class="text-xs text-slate-500 mt-0.5">Showing generated images (OpenAI Direct)</p>
+            <p id="gallerySub" class="text-xs text-slate-500 mt-0.5">Showing generated 9:16 images (OpenAI Direct)</p>
           </div>
           <div class="flex items-center gap-2">
             <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 shadow-2xs">
@@ -254,29 +254,19 @@
       </div>
     </main>
 
-    <!-- Bottom Floating Prompt & Control Box (Clean White Theme, Characters button moved to top-right!) -->
+    <!-- Bottom Floating Prompt & Control Box (Locked 9:16 across both Image Studio & Video Studio!) -->
     <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-9 pt-8 bg-gradient-to-t from-[#dde4ee] via-[#e7ecf3]/85 to-transparent">
       <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-white/98 backdrop-blur-2xl floating-dock-depth p-3.5 space-y-2.5">
 
-        <!-- Row 1: Top Status Strip + Two Aspect Ratio Dropdown Menus (Story 9:16 & Portrait 3:4) -->
+        <!-- Row 1: Top Status Strip (Locked 9:16 only, Portrait 3:4 removed) -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
               🔒 gpt-image-2.5-sunburst
             </span>
-
-            <!-- Dropdown 1: Story 9:16 (Default) -->
-            <select id="storyAspectSelect" onchange="syncAspectDropdowns('story')"
-              class="rounded-full bg-[#a3e635] border border-[#84cc16] px-2.5 py-1 text-[11px] font-extrabold text-slate-950 focus:outline-none cursor-pointer transition">
-              <option value="9:16" selected>📱 Story 9:16</option>
-            </select>
-
-            <!-- Dropdown 2: Portrait 3:4 -->
-            <select id="portraitAspectSelect" onchange="syncAspectDropdowns('portrait')"
-              class="rounded-full bg-slate-100 border border-slate-300 hover:border-slate-400 px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer transition">
-              <option value="3:4" selected>🖼️ Portrait 3:4</option>
-            </select>
-
+            <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#a3e635] border border-[#84cc16] text-slate-950">
+              🔒 9:16
+            </span>
             <span id="lockedImageSpecBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700">
               🔒 1K • Low
             </span>
@@ -462,7 +452,6 @@
 
   <script>
     let currentMode = "image";
-    let selectedAspectRatio = "9:16";
     let selectedCount = 1;
     let isPromptExpanded = false;
     const modeState = {
@@ -489,41 +478,6 @@
     let activePin = sessionStorage.getItem("sr1_studio_pin") || "";
 
     const CACHE_KEY = "sr1_studio_gallery_cache_v1";
-
-    function syncAspectDropdowns(which) {
-      const storyEl = document.getElementById("storyAspectSelect");
-      const portraitEl = document.getElementById("portraitAspectSelect");
-      if (which === "portrait") {
-        selectedAspectRatio = "3:4";
-        if (portraitEl) {
-          portraitEl.className = "rounded-full bg-[#a3e635] border border-[#84cc16] px-2.5 py-1 text-[11px] font-extrabold text-slate-950 focus:outline-none cursor-pointer transition";
-        }
-        if (storyEl) {
-          storyEl.className = "rounded-full bg-slate-100 border border-slate-300 hover:border-slate-400 px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer transition";
-        }
-      } else {
-        selectedAspectRatio = "9:16";
-        if (storyEl) {
-          storyEl.className = "rounded-full bg-[#a3e635] border border-[#84cc16] px-2.5 py-1 text-[11px] font-extrabold text-slate-950 focus:outline-none cursor-pointer transition";
-        }
-        if (portraitEl) {
-          portraitEl.className = "rounded-full bg-slate-100 border border-slate-300 hover:border-slate-400 px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer transition";
-        }
-      }
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      const storyEl = document.getElementById("storyAspectSelect");
-      const portraitEl = document.getElementById("portraitAspectSelect");
-      if (storyEl) {
-        storyEl.addEventListener("mousedown", () => syncAspectDropdowns("story"));
-        storyEl.addEventListener("focus", () => syncAspectDropdowns("story"));
-      }
-      if (portraitEl) {
-        portraitEl.addEventListener("mousedown", () => syncAspectDropdowns("portrait"));
-        portraitEl.addEventListener("focus", () => syncAspectDropdowns("portrait"));
-      }
-    });
 
     function togglePromptExpand() {
       isPromptExpanded = !isPromptExpanded;
@@ -743,8 +697,8 @@
         ? "<span>🎬 Video Studio Gallery</span>"
         : "<span>🖼️ Image Studio Gallery</span>";
       document.getElementById("gallerySub").textContent = isVid
-        ? "Showing generated videos (Wizzx.ai)"
-        : "Showing generated images (OpenAI Direct)";
+        ? "Showing generated 9:16 videos (Wizzx.ai)"
+        : "Showing generated 9:16 images (OpenAI Direct)";
 
       updateStatusUI();
       renderFilteredGallery();
@@ -1172,7 +1126,6 @@
         return;
       }
 
-      // Each card uses fixed natural aspect-square / aspect-[3/4] full width of its column so images NEVER shrink!
       grid.innerHTML = savedLibraryRefs
         .map((item) => {
           const selIndex = drawerTempSelection.findIndex((s) => String(s.id) === String(item.id));
@@ -1525,7 +1478,7 @@
       const videoModel = document.getElementById("videoModelSelect")?.value || "minimax-h3";
       const isH3Job = jobMode === "video" && videoModel === "minimax-h3";
       const resolutionVal = isH3Job ? "768p" : (document.getElementById("resolutionSelect")?.value || "480p");
-      const aspectRatioVal = selectedAspectRatio || "9:16";
+      const aspectRatioVal = "9:16";
 
       const h3Slots = modeState.video.h3Slots;
       const h3RefImgs = Array.isArray(h3Slots.refImages) ? h3Slots.refImages : [];
@@ -1656,7 +1609,7 @@
             prompt,
             referenceIds: usedRefIds,
             model: videoModel,
-            meta: meta || `${durationVal}s • ${resolutionVal} • ${aspectRatioVal}`
+            meta: meta || `${durationVal}s • ${resolutionVal} • 9:16`
           })
         });
         const rawText = await res.text();
@@ -1997,9 +1950,7 @@
       const dlBtn = document.getElementById("previewDownloadBtn");
 
       const isVid = item.type === "video";
-      const is3x4 = (item.meta || "").includes("3:4");
-      const aspectCls = is3x4 ? "aspect-[3/4]" : "aspect-[9/16]";
-      badge.textContent = isVid ? `🎬 ${is3x4 ? "3:4" : "9:16"} Video Preview` : `🖼️ ${is3x4 ? "3:4" : "9:16"} Image Preview`;
+      badge.textContent = isVid ? "🎬 9:16 Video Preview" : "🖼️ 9:16 Image Preview";
       metaEl.textContent = item.meta || "9:16";
       promptEl.textContent = item.prompt || "";
       dlBtn.dataset.mediaId = item.id;
@@ -2007,12 +1958,12 @@
       if (isVid) {
         container.innerHTML = `
           <video src="${item.url}" controls autoplay loop playsinline
-            class="max-h-[78vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-white/25 bg-black shadow-2xl"></video>
+            class="max-h-[78vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-white/25 bg-black shadow-2xl"></video>
         `;
       } else {
         container.innerHTML = `
           <img src="${item.url}"
-            class="max-h-[80vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-white/25 bg-black shadow-2xl" />
+            class="max-h-[80vh] max-w-[92vw] aspect-[9/16] object-contain rounded-2xl border border-white/25 bg-black shadow-2xl" />
         `;
       }
 
