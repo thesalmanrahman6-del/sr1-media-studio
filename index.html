@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,14 +9,14 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
-      background: radial-gradient(circle at top, #232818 0%, #141414 48%, #0d0d0d 100%);
-      color: #f4f4f5;
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      color: #0f172a;
       font-family: system-ui, -apple-system, sans-serif;
     }
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: #111111; }
-    ::-webkit-scrollbar-thumb { background: #364122; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #c6ff42; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #16a34a; }
     @keyframes shimmerSweep {
       0% { transform: translateX(-100%); }
       100% { transform: translateX(100%); }
@@ -33,24 +33,24 @@
     }
   </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden selection:bg-[#c6ff42] selection:text-[#181818]">
+<body class="h-screen flex flex-col overflow-hidden selection:bg-[#a3e635] selection:text-slate-950">
 
-  <!-- PIN Lock Gate Screen -->
-  <div id="pinGate" class="fixed inset-0 z-50 bg-[#0d0d0d]/95 backdrop-blur-xl flex items-center justify-center p-4">
-    <div class="max-w-sm w-full bg-[#1a1a1a]/95 border border-[#c6ff42]/35 rounded-3xl p-8 text-center space-y-6 shadow-[0_0_55px_rgba(198,255,66,0.16)]">
-      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-[#c6ff42]/60 shadow-lg shadow-[#c6ff42]/20" />
+  <!-- PIN Lock Gate Screen (Clean White Theme) -->
+  <div id="pinGate" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="max-w-sm w-full bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-6 shadow-2xl">
+      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-slate-200 shadow-md" />
       <div>
-        <h2 class="text-xl font-extrabold bg-gradient-to-r from-[#c6ff42] via-white to-[#a3e635] bg-clip-text text-transparent">
+        <h2 class="text-xl font-extrabold text-slate-900">
           SR1 Media Studio
         </h2>
-        <p class="text-xs text-zinc-400 mt-1.5">Enter Team Access PIN to unlock studio</p>
+        <p class="text-xs text-slate-500 mt-1.5">Enter Team Access PIN to unlock studio</p>
       </div>
       <div class="space-y-3">
         <input id="pinInput" type="password" inputmode="numeric" placeholder="••••••"
           onkeydown="if(event.key==='Enter') verifyPin()"
-          class="w-full text-center tracking-[0.45em] text-lg font-bold rounded-2xl bg-[#111111] border border-[#c6ff42]/35 focus:border-[#c6ff42] focus:outline-none py-3.5 text-[#c6ff42] transition" />
-        <p id="pinError" class="hidden text-xs text-rose-400">Incorrect PIN. Access denied.</p>
-        <button id="unlockBtn" onclick="verifyPin()" class="w-full py-3.5 rounded-2xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-sm font-extrabold text-[#181818] shadow-lg shadow-[#c6ff42]/20 transition cursor-pointer">
+          class="w-full text-center tracking-[0.45em] text-lg font-bold rounded-2xl bg-slate-50 border border-slate-300 focus:border-emerald-600 focus:outline-none py-3.5 text-slate-900 transition" />
+        <p id="pinError" class="hidden text-xs text-rose-600 font-medium">Incorrect PIN. Access denied.</p>
+        <button id="unlockBtn" onclick="verifyPin()" class="w-full py-3.5 rounded-2xl bg-[#a3e635] hover:bg-[#84cc16] text-sm font-extrabold text-slate-950 shadow-md transition cursor-pointer">
           Unlock Studio
         </button>
       </div>
@@ -59,21 +59,21 @@
 
   <!-- Fullscreen Lightbox Preview Modal -->
   <div id="previewModal" onclick="if(event.target===this) closePreviewModal()"
-    class="hidden fixed inset-0 z-50 bg-black/92 backdrop-blur-xl flex flex-col items-center justify-center p-4 sm:p-6">
+    class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xl flex flex-col items-center justify-center p-4 sm:p-6">
     <div class="w-full max-w-4xl flex items-center justify-between mb-3 px-1">
       <div class="flex items-center gap-2">
-        <span id="previewTypeBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/45 text-[#c6ff42]">
+        <span id="previewTypeBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-white text-slate-900 shadow">
           🖼️ Preview
         </span>
-        <span id="previewMetaText" class="text-[11px] font-mono text-zinc-400 hidden sm:inline"></span>
+        <span id="previewMetaText" class="text-[11px] font-mono text-slate-300 hidden sm:inline"></span>
       </div>
       <div class="flex items-center gap-2">
         <button id="previewDownloadBtn" type="button" onclick="downloadMediaFile(this.dataset.mediaId)"
-          class="text-xs font-extrabold px-4 py-1.5 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition cursor-pointer">
+          class="text-xs font-extrabold px-4 py-1.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-slate-950 transition cursor-pointer">
           Download
         </button>
         <button type="button" onclick="closePreviewModal()"
-          class="w-9 h-9 rounded-xl bg-zinc-900 hover:bg-rose-600 border border-zinc-700 text-white text-sm font-bold flex items-center justify-center transition cursor-pointer"
+          class="w-9 h-9 rounded-xl bg-white/15 hover:bg-rose-600 text-white text-sm font-bold flex items-center justify-center transition cursor-pointer"
           title="Close Preview (Esc)">
           ✕
         </button>
@@ -82,97 +82,105 @@
 
     <div id="previewMediaContainer" class="flex-1 w-full flex items-center justify-center overflow-hidden my-1"></div>
 
-    <p id="previewPromptText" class="max-w-2xl text-center text-xs text-zinc-300 mt-3 line-clamp-2 px-4"></p>
+    <p id="previewPromptText" class="max-w-2xl text-center text-xs text-slate-200 mt-3 line-clamp-2 px-4"></p>
   </div>
 
-  <!-- Side Drawer: Uploaded Reference Image & Characters (Wider 2-column Large Cards + Delete All!) -->
-  <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex">
-    <div onclick="closeLibraryDrawer()" class="flex-1 bg-black/75 backdrop-blur-sm"></div>
-    <div class="w-full max-w-2xl bg-[#161616] border-l border-[#c6ff42]/30 h-full flex flex-col shadow-2xl relative z-50">
-      <div class="p-4 border-b border-[#c6ff42]/20 flex items-center justify-between gap-2">
+  <!-- Characters Window Modal (Opens from Top-Right "Characters" Button — Fixed Natural Aspect Size, Never Shrinks!) -->
+  <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+    <div onclick="closeLibraryDrawer()" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-5xl h-[86vh] bg-white border border-slate-200 rounded-3xl flex flex-col shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/90 flex items-center justify-between gap-3 shrink-0">
         <div class="min-w-0">
-          <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <span>🎭 Uploaded Reference Image & Characters</span>
+          <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <span>🎭 Characters</span>
+            <span id="libTotalCountText" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">0 saved</span>
           </h3>
-          <p id="drawerLimitHint" class="text-[11px] text-[#c6ff42] mt-0.5">
+          <p id="drawerLimitHint" class="text-xs text-slate-600 mt-0.5">
             Click characters one by one in your desired order (1st click = Image #1)
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button type="button" id="deleteAllRefsBtn" onclick="deleteAllLibraryRefs()"
-            class="px-3.5 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-600 border border-rose-500/60 text-xs font-extrabold text-rose-200 hover:text-white transition cursor-pointer shadow"
-            title="Permanently delete all saved reference images">
+            class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 border border-rose-200 text-xs font-bold text-rose-700 hover:text-white transition cursor-pointer"
+            title="Permanently delete all saved characters">
             🗑️ Delete All
           </button>
-          <button type="button" onclick="closeLibraryDrawer()" class="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white text-xs flex items-center justify-center transition cursor-pointer">
+          <button type="button" onclick="closeLibraryDrawer()"
+            class="w-9 h-9 rounded-xl bg-slate-200/80 hover:bg-rose-600 text-slate-700 hover:text-white text-sm font-bold flex items-center justify-center transition cursor-pointer">
             ✕
           </button>
         </div>
       </div>
 
-      <div class="p-3.5 border-b border-[#c6ff42]/15 bg-[#1e2118]/50 space-y-2">
-        <div class="flex gap-2">
-          <input id="newCharName" type="text" placeholder="Character / Asset name (e.g. Peigengoo)"
-            class="flex-1 rounded-xl bg-[#111111] border border-[#c6ff42]/30 focus:border-[#c6ff42] focus:outline-none px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500" />
-          <button type="button" onclick="document.getElementById('libUploadInput').click()" id="libUploadBtn"
-            class="px-3.5 py-2 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-xs font-extrabold text-[#181818] shrink-0 transition cursor-pointer">
-            + Upload
-          </button>
-          <input type="file" id="libUploadInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="uploadToLibrary(event)" />
-        </div>
-        <div class="flex items-center justify-between text-[10px] text-zinc-400">
-          <span>Saved characters stay synced for your whole team.</span>
-          <span id="libTotalCountText" class="font-mono text-[#c6ff42] font-bold">0 saved</span>
-        </div>
+      <!-- Upload Toolbar -->
+      <div class="px-5 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center gap-2.5 shrink-0">
+        <input id="newCharName" type="text" placeholder="Character / Asset name (e.g. Peigengoo)"
+          class="flex-1 min-w-[200px] rounded-xl bg-slate-50 border border-slate-300 focus:border-emerald-600 focus:outline-none px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400" />
+        <button type="button" onclick="document.getElementById('libUploadInput').click()" id="libUploadBtn"
+          class="px-4 py-2 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-xs font-extrabold text-slate-950 shadow-sm shrink-0 transition cursor-pointer">
+          + Upload Character
+        </button>
+        <input type="file" id="libUploadInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="uploadToLibrary(event)" />
       </div>
 
-      <div id="libraryGrid" class="flex-1 p-4 overflow-y-auto grid grid-cols-2 gap-4 content-start"></div>
+      <!-- Fixed-Size Responsive Grid (Cards keep exact full natural size & never shrink regardless of 10 or 200 images!) -->
+      <div class="flex-1 p-5 overflow-y-auto bg-slate-50/60">
+        <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+      </div>
 
-      <div class="px-4 pt-3.5 pb-16 border-t border-[#c6ff42]/25 bg-[#111111] flex items-center justify-between gap-2 relative z-50">
-        <div class="flex items-center gap-2">
-          <span id="drawerSelectedCount" class="text-xs text-[#c6ff42] font-bold">
+      <!-- Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <span id="drawerSelectedCount" class="text-xs text-emerald-700 font-extrabold">
             0 selected
           </span>
-          <button type="button" id="drawerClearBtn" onclick="clearDrawerSelection()" class="hidden text-[11px] text-rose-400 hover:underline">
-            Clear
+          <button type="button" id="drawerClearBtn" onclick="clearDrawerSelection()" class="hidden text-xs font-semibold text-rose-600 hover:underline cursor-pointer">
+            Clear Selection
           </button>
         </div>
-        <button type="button" onclick="confirmLibrarySelection()" class="px-6 py-2.5 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-xs font-extrabold text-[#181818] shadow-lg shadow-[#c6ff42]/25 transition cursor-pointer">
+        <button type="button" onclick="confirmLibrarySelection()" class="px-6 py-2.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-xs font-extrabold text-slate-950 shadow-md transition cursor-pointer">
           ✓ Selected Done
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Top Navbar -->
-  <header class="h-14 border-b border-[#c6ff42]/20 bg-[#141414]/85 backdrop-blur-md px-5 flex items-center justify-between shrink-0 z-20">
+  <!-- Top Navbar (Clean White Theme + Top-Right "Characters" Button) -->
+  <header class="h-14 border-b border-slate-200 bg-white/95 backdrop-blur-md px-5 flex items-center justify-between shrink-0 z-20 shadow-xs">
     <div class="flex items-center gap-2.5">
-      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-9 h-9 rounded-xl object-cover border border-[#c6ff42]/60 shadow-md shadow-[#c6ff42]/15" />
+      <img src="./sr1-logo.svg" alt="SR1 Media Logo" class="w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-xs" />
       <div>
-        <h1 class="font-extrabold text-sm tracking-tight bg-gradient-to-r from-[#c6ff42] via-white to-[#a3e635] bg-clip-text text-transparent">
+        <h1 class="font-extrabold text-sm tracking-tight text-slate-900">
           SR1 Media Studio
         </h1>
-        <p class="text-[9px] text-[#c6ff42]/85 font-semibold tracking-wider">OPENAI IMAGE • WIZZX VIDEO</p>
+        <p class="text-[9px] text-emerald-700 font-bold tracking-wider">OPENAI IMAGE • WIZZX VIDEO</p>
       </div>
     </div>
 
     <!-- Center Mode Switcher -->
-    <div class="flex bg-[#111111] p-1 rounded-2xl border border-[#c6ff42]/25 shadow-inner gap-1">
-      <button id="tabImage" onclick="switchMode('image')" class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#c6ff42] text-[#181818] shadow-md transition flex items-center gap-1.5 cursor-pointer">
+    <div class="flex bg-slate-100 p-1 rounded-2xl border border-slate-200 gap-1">
+      <button id="tabImage" onclick="switchMode('image')" class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#a3e635] text-slate-950 shadow-xs transition flex items-center gap-1.5 cursor-pointer">
         <span>🖼️ Image Studio</span>
-        <span id="imageTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-[#181818] text-[10px] font-mono text-[#c6ff42]">0</span>
+        <span id="imageTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-slate-900 text-[10px] font-mono text-[#a3e635]">0</span>
       </button>
-      <button id="tabVideo" onclick="switchMode('video')" class="px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer">
+      <button id="tabVideo" onclick="switchMode('video')" class="px-4 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 cursor-pointer">
         <span>🎬 Video Studio</span>
-        <span id="videoTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-[#24291a] text-[10px] font-mono text-[#c6ff42]">0</span>
+        <span id="videoTabBadge" class="hidden px-1.5 py-0.2 rounded-full bg-emerald-100 text-[10px] font-mono text-emerald-800">0</span>
       </button>
     </div>
 
+    <!-- Top-Right Corner: Characters Button + Sync + Lock -->
     <div class="flex items-center gap-2">
-      <button onclick="loadGallery(true)" class="text-xs px-3 py-1.5 rounded-xl bg-[#1c1c1c] hover:bg-[#262b1d] border border-[#c6ff42]/30 text-[#c6ff42] font-semibold transition cursor-pointer">
+      <button type="button" onclick="openLibraryDrawer()"
+        class="text-xs px-3.5 py-1.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-slate-950 font-extrabold shadow-xs flex items-center gap-1.5 transition cursor-pointer">
+        <span>🎭 Characters</span>
+        <span id="savedLibBadge" class="px-1.5 py-0.2 rounded-full bg-slate-900 text-[10px] font-mono text-white">0</span>
+      </button>
+      <button onclick="loadGallery(true)" class="text-xs px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-semibold transition cursor-pointer">
         ↻ Sync
       </button>
-      <button onclick="logoutPin()" class="text-xs px-2.5 py-1.5 rounded-xl bg-[#1c1c1c] hover:bg-rose-950/50 border border-zinc-800 text-zinc-400 hover:text-rose-400 transition cursor-pointer" title="Lock Studio">
+      <button onclick="logoutPin()" class="text-xs px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 transition cursor-pointer" title="Lock Studio">
         🔒 Lock
       </button>
     </div>
@@ -186,17 +194,17 @@
       <div class="max-w-7xl mx-auto">
         <div class="flex items-center justify-between mb-4">
           <div>
-            <h2 id="galleryHeading" class="text-base font-bold text-white flex items-center gap-2">
+            <h2 id="galleryHeading" class="text-base font-extrabold text-slate-900 flex items-center gap-2">
               <span>🖼️ Image Studio Gallery</span>
             </h2>
-            <p id="gallerySub" class="text-xs text-zinc-400 mt-0.5">Showing generated images (OpenAI Direct)</p>
+            <p id="gallerySub" class="text-xs text-slate-500 mt-0.5">Showing generated images (OpenAI Direct)</p>
           </div>
           <div class="flex items-center gap-2">
-            <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1e2217] border border-[#c6ff42]/35 text-[#c6ff42]">
+            <div id="itemCount" class="text-xs font-bold px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 shadow-2xs">
               0 images
             </div>
             <button id="deleteAllBtn" type="button" onclick="deleteAllGallery()"
-              class="hidden text-xs font-bold px-3 py-1 rounded-full bg-rose-950/70 hover:bg-rose-600 border border-rose-500/40 text-rose-300 hover:text-white transition cursor-pointer">
+              class="hidden text-xs font-bold px-3 py-1 rounded-full bg-rose-50 hover:bg-rose-600 border border-rose-200 text-rose-700 hover:text-white transition cursor-pointer">
               🗑️ Delete All Gallery Images
             </button>
           </div>
@@ -207,54 +215,54 @@
         <!-- Pagination Load More Button -->
         <div id="loadMoreWrap" class="hidden mt-8 text-center">
           <button id="loadMoreBtn" onclick="loadMoreGalleryItems()"
-            class="px-6 py-2.5 rounded-2xl bg-[#1c1c1c] hover:bg-[#252b1b] border border-[#c6ff42]/35 hover:border-[#c6ff42] text-xs font-bold text-[#c6ff42] transition shadow-lg cursor-pointer">
+            class="px-6 py-2.5 rounded-2xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 transition shadow-xs cursor-pointer">
             Load Older Items ↓
           </button>
         </div>
       </div>
     </main>
 
-    <!-- Google Flow-Style Unified Bottom Prompt & Control Box -->
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-12 pt-6 bg-gradient-to-t from-[#0d0d0d] via-[#0d0d0d]/92 to-transparent">
-      <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-[#171717]/95 backdrop-blur-2xl border border-[#c6ff42]/35 shadow-[0_0_50px_rgba(198,255,66,0.10),0_10px_40px_rgba(0,0,0,0.85)] p-3.5 space-y-2.5">
+    <!-- Bottom Floating Prompt & Control Box (Clean White Theme, Characters button moved to top-right!) -->
+    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-10 pt-6 bg-gradient-to-t from-slate-100 via-slate-100/90 to-transparent">
+      <div class="pointer-events-auto w-full max-w-4xl rounded-3xl bg-white/95 backdrop-blur-2xl border border-slate-200 shadow-[0_12px_40px_rgba(15,23,42,0.12)] p-3.5 space-y-2.5">
 
         <!-- Row 1: Top Status Strip + Two Aspect Ratio Dropdown Menus (Story 9:16 & Portrait 3:4) -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/40 text-[#c6ff42]">
+            <span id="lockedModelBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
               🔒 gpt-image-2.5-sunburst
             </span>
 
             <!-- Dropdown 1: Story 9:16 (Default) -->
             <select id="storyAspectSelect" onchange="syncAspectDropdowns('story')"
-              class="rounded-full bg-[#24291a] border border-[#c6ff42] px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:outline-none cursor-pointer transition">
+              class="rounded-full bg-[#a3e635] border border-[#84cc16] px-2.5 py-1 text-[11px] font-extrabold text-slate-950 focus:outline-none cursor-pointer transition">
               <option value="9:16" selected>📱 Story 9:16</option>
             </select>
 
             <!-- Dropdown 2: Portrait 3:4 -->
             <select id="portraitAspectSelect" onchange="syncAspectDropdowns('portrait')"
-              class="rounded-full bg-zinc-900 border border-zinc-700 hover:border-[#c6ff42]/60 px-2.5 py-1 text-[11px] font-bold text-zinc-300 focus:outline-none cursor-pointer transition">
+              class="rounded-full bg-slate-100 border border-slate-300 hover:border-slate-400 px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer transition">
               <option value="3:4" selected>🖼️ Portrait 3:4</option>
             </select>
 
-            <span id="lockedImageSpecBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#1a1f13] border border-[#c6ff42]/30 text-[#c6ff42]">
+            <span id="lockedImageSpecBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700">
               🔒 1K • Low
             </span>
-            <span id="selectedRefCountPill" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400">
+            <span id="selectedRefCountPill" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600">
               📌 0 / 16 Selected
             </span>
-            <button id="promptClearRefsBtn" type="button" onclick="clearAllRefs()" class="hidden text-[11px] text-rose-400 hover:underline px-1">
+            <button id="promptClearRefsBtn" type="button" onclick="clearAllRefs()" class="hidden text-[11px] font-semibold text-rose-600 hover:underline px-1 cursor-pointer">
               Clear
             </button>
           </div>
 
           <!-- Independent Active Jobs Status -->
           <div class="flex items-center gap-2">
-            <div id="bgOtherModePill" onclick="switchToOtherActiveMode()" class="hidden cursor-pointer px-2.5 py-1 rounded-full bg-[#24291a] border border-[#c6ff42]/45 text-[11px] text-[#c6ff42] hover:bg-[#2f3622] transition"></div>
-            <div id="statusBox" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-[#c6ff42]/15 border border-[#c6ff42]/50 text-xs text-[#e5ff99]">
-              <span class="w-2 h-2 rounded-full bg-[#c6ff42] animate-ping"></span>
+            <div id="bgOtherModePill" onclick="switchToOtherActiveMode()" class="hidden cursor-pointer px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 transition"></div>
+            <div id="statusBox" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-[#a3e635]/30 border border-[#84cc16] text-xs font-semibold text-slate-900">
+              <span class="w-2 h-2 rounded-full bg-emerald-600 animate-ping"></span>
               <span id="statusText">Generating...</span>
-              <span id="timerText" class="font-mono font-bold text-[#c6ff42]">0.0s</span>
+              <span id="timerText" class="font-mono font-bold text-emerald-800">0.0s</span>
             </div>
           </div>
         </div>
@@ -265,88 +273,88 @@
         <!-- MiniMax-H3 Dedicated 3 Reference Slots: First Frame | Reference Image | Reference Audio -->
         <div id="h3RefSlotsBar" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2 px-1">
           <!-- Slot 1: Reference First Frame -->
-          <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111111] border border-zinc-800 hover:border-[#c6ff42]/50 px-2.5 py-1.5 transition">
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 px-2.5 py-1.5 transition">
             <input type="file" id="h3FirstFrameInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleH3SlotFile(event, 'firstFrame')" />
             <div onclick="document.getElementById('h3FirstFrameInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-              <div id="h3FirstFrameThumb" class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42] shrink-0 overflow-hidden">
+              <div id="h3FirstFrameThumb" class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-emerald-700 shrink-0 overflow-hidden">
                 🖼️
               </div>
               <div class="min-w-0">
-                <p class="text-[10px] font-bold text-[#c6ff42] truncate">1. Ref First Frame</p>
-                <p id="h3FirstFrameLabel" class="text-[9px] text-zinc-400 truncate">+ Upload or Library</p>
+                <p class="text-[10px] font-bold text-slate-900 truncate">1. Ref First Frame</p>
+                <p id="h3FirstFrameLabel" class="text-[9px] text-slate-500 truncate">+ Upload or Characters</p>
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="openLibraryDrawerForH3('firstFrame')" title="Pick from Character Library"
-                class="px-1.5 py-1 rounded-lg bg-[#222719] hover:bg-[#2f3622] text-[10px] text-[#c6ff42] cursor-pointer">
+              <button type="button" onclick="openLibraryDrawerForH3('firstFrame')" title="Pick from Characters"
+                class="px-1.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[10px] text-emerald-800 cursor-pointer">
                 🎭
               </button>
-              <button type="button" id="h3FirstFrameClear" onclick="clearH3Slot('firstFrame')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer">
+              <button type="button" id="h3FirstFrameClear" onclick="clearH3Slot('firstFrame')" class="hidden px-1.5 py-1 rounded-lg bg-slate-200 hover:bg-rose-600 text-[10px] text-slate-600 hover:text-white cursor-pointer">
                 ✕
               </button>
             </div>
           </div>
 
           <!-- Slot 2: Reference Images (Up to 2 images -> Total 3 with First Frame) -->
-          <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111111] border border-zinc-800 hover:border-[#c6ff42]/50 px-2.5 py-1.5 transition">
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 px-2.5 py-1.5 transition">
             <input type="file" id="h3RefImgInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleH3SlotFile(event, 'refImages')" />
             <div onclick="document.getElementById('h3RefImgInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
               <div id="h3RefImgThumb" class="flex items-center gap-1 shrink-0">
-                <div class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42]">👤</div>
+                <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-emerald-700">👤</div>
               </div>
               <div class="min-w-0">
-                <p class="text-[10px] font-bold text-[#c6ff42] truncate">2. Reference Images (Max 2)</p>
-                <p id="h3RefImgLabel" class="text-[9px] text-zinc-400 truncate">+ Upload 2 or Library</p>
+                <p class="text-[10px] font-bold text-slate-900 truncate">2. Reference Images (Max 2)</p>
+                <p id="h3RefImgLabel" class="text-[9px] text-slate-500 truncate">+ Upload 2 or Characters</p>
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="openLibraryDrawerForH3('refImages')" title="Pick up to 2 from Character Library"
-                class="px-1.5 py-1 rounded-lg bg-[#222719] hover:bg-[#2f3622] text-[10px] text-[#c6ff42] cursor-pointer">
+              <button type="button" onclick="openLibraryDrawerForH3('refImages')" title="Pick up to 2 from Characters"
+                class="px-1.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[10px] text-emerald-800 cursor-pointer">
                 🎭
               </button>
-              <button type="button" id="h3RefImgClear" onclick="clearH3Slot('refImages')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer">
+              <button type="button" id="h3RefImgClear" onclick="clearH3Slot('refImages')" class="hidden px-1.5 py-1 rounded-lg bg-slate-200 hover:bg-rose-600 text-[10px] text-slate-600 hover:text-white cursor-pointer">
                 ✕
               </button>
             </div>
           </div>
 
           <!-- Slot 3: Reference Audio -->
-          <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111111] border border-zinc-800 hover:border-[#c6ff42]/50 px-2.5 py-1.5 transition">
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 px-2.5 py-1.5 transition">
             <input type="file" id="h3RefAudioInput" accept="audio/*" class="hidden" onchange="handleH3SlotFile(event, 'refAudio')" />
             <div onclick="document.getElementById('h3RefAudioInput').click()" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-              <div id="h3RefAudioThumb" class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42] shrink-0">
+              <div id="h3RefAudioThumb" class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-emerald-700 shrink-0">
                 🎵
               </div>
               <div class="min-w-0">
-                <p class="text-[10px] font-bold text-[#c6ff42] truncate">3. Reference Audio</p>
-                <p id="h3RefAudioLabel" class="text-[9px] text-zinc-400 truncate">+ Upload Audio (MP3/WAV)</p>
+                <p class="text-[10px] font-bold text-slate-900 truncate">3. Reference Audio</p>
+                <p id="h3RefAudioLabel" class="text-[9px] text-slate-500 truncate">+ Upload Audio (MP3/WAV)</p>
               </div>
             </div>
-            <button type="button" id="h3RefAudioClear" onclick="clearH3Slot('refAudio')" class="hidden px-1.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white cursor-pointer shrink-0">
+            <button type="button" id="h3RefAudioClear" onclick="clearH3Slot('refAudio')" class="hidden px-1.5 py-1 rounded-lg bg-slate-200 hover:bg-rose-600 text-[10px] text-slate-600 hover:text-white cursor-pointer shrink-0">
               ✕
             </button>
           </div>
         </div>
 
         <!-- Row 2: Main Prompt Textarea + Expand/Collapse Button + Generate Button -->
-        <div class="flex items-end gap-2 bg-[#101010] border border-zinc-800 focus-within:border-[#c6ff42]/75 rounded-2xl p-2.5 transition">
+        <div class="flex items-end gap-2 bg-slate-50 border border-slate-200 focus-within:border-emerald-500 rounded-2xl p-2.5 transition">
           <textarea id="promptInput" rows="2"
             oninput="syncCurrentPromptToState()"
             onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); generateMedia(); }"
             placeholder="Describe your scene in detail (Shift+Enter for new line, Enter to generate)..."
-            class="flex-1 bg-transparent text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none leading-relaxed max-h-28 transition-all duration-200"></textarea>
+            class="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none resize-none leading-relaxed max-h-28 transition-all duration-200"></textarea>
 
           <!-- Expand / Collapse Prompt Box Icon Button -->
           <button type="button" id="expandPromptBtn" onclick="togglePromptExpand()"
             title="Expand / Collapse Prompt Box"
-            class="p-2.5 rounded-xl bg-[#1c1c1c] hover:bg-[#262b1d] border border-zinc-800 hover:border-[#c6ff42]/60 text-zinc-400 hover:text-[#c6ff42] shrink-0 transition cursor-pointer">
+            class="p-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-900 shrink-0 transition cursor-pointer">
             <svg id="expandPromptIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
             </svg>
           </button>
 
           <button id="genBtn" onclick="generateMedia()"
-            class="px-5 py-3 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] font-extrabold text-xs sm:text-sm text-[#181818] shadow-lg shadow-[#c6ff42]/20 shrink-0 transition cursor-pointer">
+            class="px-5 py-3 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] font-extrabold text-xs sm:text-sm text-slate-950 shadow-md shrink-0 transition cursor-pointer">
             Generate Image ↑
           </button>
         </div>
@@ -354,67 +362,61 @@
         <!-- Row 3: Compact Action Chips & Mode Controls -->
         <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 px-1">
 
-          <!-- Left Action Chips -->
+          <!-- Left Action Chip: + Upload Ref -->
           <div class="flex items-center gap-2 flex-wrap">
             <input type="file" id="refInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleFiles(event)" />
             <button type="button" onclick="document.getElementById('refInput').click()"
-              class="px-3 py-1.5 rounded-xl bg-[#1e1e1e] hover:bg-[#262b1d] border border-zinc-700 hover:border-[#c6ff42]/60 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition cursor-pointer">
+              class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-bold text-slate-800 flex items-center gap-1.5 transition cursor-pointer">
               <span>+ Upload Ref</span>
-              <span id="refLimitBadge" class="text-[10px] text-[#c6ff42]">(Up to 16)</span>
-            </button>
-
-            <button type="button" onclick="openLibraryDrawer()"
-              class="px-3 py-1.5 rounded-xl bg-[#222719] hover:bg-[#2c3320] border border-[#c6ff42]/40 hover:border-[#c6ff42] text-[11px] font-semibold text-[#d9ff80] flex items-center gap-1.5 transition cursor-pointer">
-              <span>🎭 Uploaded Reference Image & Characters</span>
-              <span id="savedLibBadge" class="px-1.5 py-0.2 rounded-full bg-[#111111] text-[10px] text-[#c6ff42]">Open</span>
+              <span id="refLimitBadge" class="text-[10px] text-emerald-700 font-semibold">(Up to 16)</span>
             </button>
           </div>
 
           <!-- Image Controls -->
           <div id="imageControls" class="flex items-center gap-2 flex-wrap">
-            <span class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]" title="Locked Resolution: 1K">
+            <span class="rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700" title="Locked Resolution: 1K">
               🔒 1K
             </span>
-            <span class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]" title="Locked Quality: Low">
+            <span class="rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700" title="Locked Quality: Low">
               🔒 Quality: Low
             </span>
 
-            <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#1f2318] border border-[#c6ff42]/30 text-[11px] text-zinc-200 cursor-pointer">
-              <input id="strictPromptCheck" type="checkbox" checked class="w-3.5 h-3.5 accent-[#c6ff42] cursor-pointer" />
+            <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900 cursor-pointer">
+              <input id="strictPromptCheck" type="checkbox" checked class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
               <span>🎯 Strict Outfit Lock</span>
             </label>
 
-            <div class="flex items-center bg-[#111111] p-0.5 rounded-xl border border-zinc-800">
-              <button type="button" onclick="setCount(1)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition" data-val="1">1 Img</button>
-              <button type="button" onclick="setCount(2)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition" data-val="2">2 Img</button>
-              <button type="button" onclick="setCount(3)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition" data-val="3">3 Img</button>
-              <button type="button" onclick="setCount(4)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition" data-val="4">4 Img</button>
+            <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+              <button type="button" onclick="setCount(1)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-900 shadow-2xs transition cursor-pointer" data-val="1">1 Img</button>
+              <button type="button" onclick="setCount(2)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer" data-val="2">2 Img</button>
+              <button type="button" onclick="setCount(3)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer" data-val="3">3 Img</button>
+              <button type="button" onclick="setCount(4)" class="cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer" data-val="4">4 Img</button>
             </div>
           </div>
 
           <!-- Video Controls -->
           <div id="videoControls" class="hidden flex items-center gap-2 flex-wrap">
-            <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+            <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-slate-100 border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-900 focus:border-emerald-600 focus:outline-none cursor-pointer">
               <option value="minimax-h3" selected>🎬 MiniMax-H3</option>
               <option value="seedance-2.0-mini">⚡ Seedance 2.0 Mini</option>
             </select>
 
-            <span id="h3ResLockedBadge" class="rounded-xl bg-[#111111] border border-[#c6ff42]/35 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42]">
+            <span id="h3ResLockedBadge" class="rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700">
               🔒 768p
             </span>
 
-            <select id="resolutionSelect" class="hidden rounded-xl bg-[#111111] border border-[#c6ff42]/40 px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+            <select id="resolutionSelect" class="hidden rounded-xl bg-slate-100 border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-900 focus:border-emerald-600 focus:outline-none cursor-pointer">
               <option value="480p" selected>📺 480p</option>
               <option value="720p">📺 720p</option>
             </select>
 
-            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#111111] border border-zinc-800">
-              <span class="text-[11px] text-zinc-400">⏱️</span>
-              <input id="durSlider" type="range" min="4" max="30" value="6" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-20 accent-[#c6ff42] cursor-pointer" />
-              <span id="durValue" class="text-[11px] font-mono font-bold text-[#c6ff42] w-7 text-right">6s</span>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200">
+              <span class="text-[11px] text-slate-500">⏱️</span>
+              <input id="durSlider" type="range" min="4" max="30" value="6" oninput="document.getElementById('durValue').textContent=this.value+'s'" class="w-20 accent-emerald-600 cursor-pointer" />
+              <span id="durValue" class="text-[11px] font-mono font-bold text-emerald-700 w-7 text-right">6s</span>
             </div>
 
-            <select id="audioSelect" class="rounded-xl bg-[#111111] border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 focus:border-[#c6ff42] focus:outline-none cursor-pointer">
+            <select id="audioSelect" class="rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-800 focus:border-emerald-600 focus:outline-none cursor-pointer">
               <option value="true" selected>🔊 Audio ON</option>
               <option value="false">🔇 Silent</option>
             </select>
@@ -462,18 +464,18 @@
       if (which === "portrait") {
         selectedAspectRatio = "3:4";
         if (portraitEl) {
-          portraitEl.className = "rounded-full bg-[#24291a] border border-[#c6ff42] px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:outline-none cursor-pointer transition";
+          portraitEl.className = "rounded-full bg-[#a3e635] border border-[#84cc16] px-2.5 py-1 text-[11px] font-extrabold text-slate-950 focus:outline-none cursor-pointer transition";
         }
         if (storyEl) {
-          storyEl.className = "rounded-full bg-zinc-900 border border-zinc-700 hover:border-[#c6ff42]/60 px-2.5 py-1 text-[11px] font-bold text-zinc-300 focus:outline-none cursor-pointer transition";
+          storyEl.className = "rounded-full bg-slate-100 border border-slate-300 hover:border-slate-400 px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer transition";
         }
       } else {
         selectedAspectRatio = "9:16";
         if (storyEl) {
-          storyEl.className = "rounded-full bg-[#24291a] border border-[#c6ff42] px-2.5 py-1 text-[11px] font-bold text-[#c6ff42] focus:outline-none cursor-pointer transition";
+          storyEl.className = "rounded-full bg-[#a3e635] border border-[#84cc16] px-2.5 py-1 text-[11px] font-extrabold text-slate-950 focus:outline-none cursor-pointer transition";
         }
         if (portraitEl) {
-          portraitEl.className = "rounded-full bg-zinc-900 border border-zinc-700 hover:border-[#c6ff42]/60 px-2.5 py-1 text-[11px] font-bold text-zinc-300 focus:outline-none cursor-pointer transition";
+          portraitEl.className = "rounded-full bg-slate-100 border border-slate-300 hover:border-slate-400 px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer transition";
         }
       }
     }
@@ -501,13 +503,13 @@
         box.rows = 8;
         box.classList.remove("max-h-28");
         box.classList.add("max-h-72");
-        btn.classList.add("border-[#c6ff42]", "text-[#c6ff42]", "bg-[#222719]");
+        btn.classList.add("border-emerald-500", "text-emerald-700", "bg-emerald-50");
         icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M9 9L4 4m0 0v4m0-4h4m7 5l5-5m0 0v4m0-4h-4M9 15l-5 5m0 0v-4m0 4h4m7-5l5 5m0 0v-4m0 4h-4" />`;
       } else {
         box.rows = 2;
         box.classList.remove("max-h-72");
         box.classList.add("max-h-28");
-        btn.classList.remove("border-[#c6ff42]", "text-[#c6ff42]", "bg-[#222719]");
+        btn.classList.remove("border-emerald-500", "text-emerald-700", "bg-emerald-50");
         icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />`;
       }
       box.focus();
@@ -682,11 +684,11 @@
       const isH3 = isVid && curVidModel === "minimax-h3";
 
       document.getElementById("tabImage").className = !isVid
-        ? "px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#c6ff42] text-[#181818] shadow-md transition flex items-center gap-1.5 cursor-pointer"
-        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer";
+        ? "px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#a3e635] text-slate-950 shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 cursor-pointer";
       document.getElementById("tabVideo").className = isVid
-        ? "px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#c6ff42] text-[#181818] shadow-md transition flex items-center gap-1.5 cursor-pointer"
-        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-[#c6ff42] transition flex items-center gap-1.5 cursor-pointer";
+        ? "px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#a3e635] text-slate-950 shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+        : "px-4 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 cursor-pointer";
 
       document.getElementById("lockedModelBadge").textContent = isVid
         ? `🔒 ${curVidModel}`
@@ -721,8 +723,8 @@
       document.querySelectorAll(".cnt-btn").forEach((btn) => {
         const active = Number(btn.dataset.val) === val;
         btn.className = active
-          ? "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#c6ff42]/20 text-[#c6ff42] transition"
-          : "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-[#c6ff42] transition";
+          ? "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-900 shadow-2xs transition cursor-pointer"
+          : "cnt-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer";
       });
     }
 
@@ -915,7 +917,7 @@
     function updateLibBadge() {
       const badge = document.getElementById("savedLibBadge");
       if (badge) {
-        badge.textContent = savedLibraryRefs.length > 0 ? `${savedLibraryRefs.length}` : "Open";
+        badge.textContent = `${savedLibraryRefs.length}`;
       }
     }
 
@@ -1054,7 +1056,7 @@
         updateLibBadge();
         renderLibraryGrid();
       } finally {
-        btn.textContent = "+ Upload";
+        btn.textContent = "+ Upload Character";
         btn.disabled = false;
         e.target.value = "";
       }
@@ -1079,7 +1081,7 @@
 
     async function deleteAllLibraryRefs() {
       if (savedLibraryRefs.length === 0) return;
-      if (!confirm(`Are you sure you want to permanently delete ALL ${savedLibraryRefs.length} saved reference images & characters? This cannot be undone.`)) {
+      if (!confirm(`Are you sure you want to permanently delete ALL ${savedLibraryRefs.length} saved characters? This cannot be undone.`)) {
         return;
       }
 
@@ -1100,7 +1102,7 @@
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || "Failed to delete all reference images");
+          throw new Error(data.error || "Failed to delete all characters");
         }
 
         savedLibraryRefs = [];
@@ -1112,7 +1114,7 @@
         renderRefGrid();
         renderLibraryGrid();
       } catch (err) {
-        alert("Error deleting reference images: " + err.message);
+        alert("Error deleting characters: " + err.message);
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -1134,10 +1136,11 @@
       if (totalSavedEl) totalSavedEl.textContent = `${savedLibraryRefs.length} saved`;
 
       if (savedLibraryRefs.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-16 text-zinc-500 text-xs">No saved characters or reference images yet.<br/>Upload above to build your reusable character library!</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-20 text-slate-400 text-xs">No saved characters yet.<br/>Click "+ Upload Character" above to build your library!</div>`;
         return;
       }
 
+      // Each card uses fixed natural aspect-square / aspect-[3/4] full width of its column so images NEVER shrink!
       grid.innerHTML = savedLibraryRefs
         .map((item) => {
           const selIndex = drawerTempSelection.findIndex((s) => String(s.id) === String(item.id));
@@ -1146,26 +1149,26 @@
           const imgSrc = item.thumbUrl || item.dataUrl;
           return `
             <div onclick="toggleSelectLibraryItem('${item.id}')"
-              class="relative rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-[#111111] ${
+              class="rounded-2xl overflow-hidden cursor-pointer border-2 transition group bg-white shadow-xs hover:shadow-md ${
                 isSelected
-                  ? "border-[#c6ff42] shadow-[0_0_24px_rgba(198,255,66,0.32)]"
-                  : "border-zinc-800 hover:border-[#c6ff42]/60"
+                  ? "border-emerald-600 ring-2 ring-[#a3e635]"
+                  : "border-slate-200 hover:border-emerald-400"
               }">
-              <div class="aspect-[3/4] bg-black relative overflow-hidden">
+              <div class="aspect-[3/4] w-full bg-slate-100 relative overflow-hidden">
                 <img src="${imgSrc}" class="w-full h-full object-cover object-top" />
                 ${
                   isSelected
-                    ? `<div class="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[#c6ff42] text-[#181818] font-extrabold text-[11px] shadow-md">✓ ${serialLabel}</div>`
-                    : `<div class="absolute top-2 left-2 w-6 h-6 rounded-full bg-black/65 border border-white/30 text-transparent group-hover:border-[#c6ff42]"></div>`
+                    ? `<div class="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[#a3e635] text-slate-950 font-extrabold text-[11px] shadow">✓ ${serialLabel}</div>`
+                    : `<div class="absolute top-2 left-2 w-6 h-6 rounded-full bg-white/85 border border-slate-300 group-hover:border-emerald-500"></div>`
                 }
                 <button type="button" onclick="deleteLibraryItem(event, '${item.id}')"
-                  class="opacity-0 group-hover:opacity-100 absolute top-2 right-2 w-7 h-7 rounded-full bg-black/85 hover:bg-rose-600 text-white text-xs flex items-center justify-center transition cursor-pointer"
-                  title="Delete this image">
+                  class="opacity-0 group-hover:opacity-100 absolute top-2 right-2 w-7 h-7 rounded-full bg-white/95 hover:bg-rose-600 border border-slate-200 text-slate-700 hover:text-white text-xs font-bold flex items-center justify-center shadow transition cursor-pointer"
+                  title="Delete this character">
                   ✕
                 </button>
               </div>
-              <div class="p-2.5 bg-[#141414] border-t border-zinc-800/80">
-                <p class="text-xs font-bold text-zinc-100 truncate" title="${item.name}">${item.name}</p>
+              <div class="p-2.5 bg-white border-t border-slate-100">
+                <p class="text-xs font-bold text-slate-800 truncate" title="${item.name}">${item.name}</p>
               </div>
             </div>
           `;
@@ -1205,8 +1208,8 @@
         if (countPill) {
           countPill.textContent = `📌 ${(slots.firstFrame ? 1 : 0) + refImgs.length} / 3 Imgs${slots.refAudio ? " + Audio" : ""}`;
           countPill.className = totalMediaCount > 0
-            ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#c6ff42]/15 border border-[#c6ff42]/50 text-[#c6ff42]"
-            : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400";
+            ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900"
+            : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600";
         }
         if (promptClearBtn) promptClearBtn.classList.toggle("hidden", totalMediaCount === 0);
 
@@ -1219,7 +1222,7 @@
           ffClear.classList.remove("hidden");
         } else {
           ffThumb.innerHTML = "🖼️";
-          ffLabel.textContent = "+ Upload or Library";
+          ffLabel.textContent = "+ Upload or Characters";
           ffClear.classList.add("hidden");
         }
 
@@ -1230,17 +1233,17 @@
           riThumb.innerHTML = refImgs
             .map(
               (imgItem, idx) => `
-              <div class="relative w-8 h-8 rounded-lg overflow-hidden border border-[#c6ff42]/60 bg-black shrink-0" onclick="event.stopPropagation(); removeH3RefImgAt(${idx})" title="Click to remove ${imgItem.name || ""}">
+              <div class="relative w-8 h-8 rounded-lg overflow-hidden border border-emerald-500 bg-slate-100 shrink-0" onclick="event.stopPropagation(); removeH3RefImgAt(${idx})" title="Click to remove ${imgItem.name || ""}">
                 <img src="${imgItem.thumbUrl || imgItem.dataUrl}" class="w-full h-full object-cover" />
-                <span class="absolute bottom-0 left-0 px-1 bg-black/85 text-[7px] font-bold text-[#c6ff42]">#${idx + 1}</span>
+                <span class="absolute bottom-0 left-0 px-1 bg-slate-900/85 text-[7px] font-bold text-[#a3e635]">#${idx + 1}</span>
               </div>`
             )
             .join("");
           riLabel.textContent = refImgs.map((x) => x.name).join(", ");
           riClear.classList.remove("hidden");
         } else {
-          riThumb.innerHTML = `<div class="w-8 h-8 rounded-lg bg-[#1c1c1c] border border-zinc-700 flex items-center justify-center text-xs text-[#c6ff42]">👤</div>`;
-          riLabel.textContent = "+ Upload 2 or Library";
+          riThumb.innerHTML = `<div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs text-emerald-700">👤</div>`;
+          riLabel.textContent = "+ Upload 2 or Characters";
           riClear.classList.add("hidden");
         }
 
@@ -1264,8 +1267,8 @@
       if (countPill) {
         countPill.textContent = `📌 ${activeRefs.length} / ${maxAllowed} Selected`;
         countPill.className = activeRefs.length > 0
-          ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#c6ff42]/15 border border-[#c6ff42]/50 text-[#c6ff42]"
-          : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#111111] border border-zinc-800 text-zinc-400";
+          ? "text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900"
+          : "text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600";
       }
 
       if (activeRefs.length === 0) {
@@ -1282,14 +1285,14 @@
         .map(
           (item, idx) => `
         <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border ${
-          idx === 0 ? "border-[#c6ff42] ring-1 ring-[#c6ff42]/50" : "border-zinc-700"
-        } bg-black">
+          idx === 0 ? "border-emerald-600 ring-2 ring-[#a3e635]" : "border-slate-300"
+        } bg-slate-100">
           <img src="${item.thumbUrl || item.dataUrl}" class="w-full h-full object-cover" title="${item.name || ""}" />
-          <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-black/85 hover:bg-rose-600 text-white text-[8px] flex items-center justify-center">
+          <button type="button" onclick="removeRefAt(${idx})" class="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-slate-900/80 hover:bg-rose-600 text-white text-[8px] flex items-center justify-center cursor-pointer">
             ✕
           </button>
-          <span class="absolute bottom-0.5 left-0.5 right-0.5 truncate px-1 rounded bg-black/85 text-[8px] font-extrabold ${
-            idx === 0 ? "text-[#c6ff42]" : "text-zinc-300"
+          <span class="absolute bottom-0.5 left-0.5 right-0.5 truncate px-1 rounded bg-slate-900/85 text-[8px] font-extrabold ${
+            idx === 0 ? "text-[#a3e635]" : "text-white"
           }">
             #${idx + 1}${item.name ? " " + item.name : ""}
           </span>
@@ -1347,8 +1350,8 @@
 
       const refGridEl = document.getElementById("refGrid");
       if (refGridEl) {
-        refGridEl.classList.add("ring-2", "ring-[#c6ff42]", "rounded-xl");
-        setTimeout(() => refGridEl.classList.remove("ring-2", "ring-[#c6ff42]", "rounded-xl"), 900);
+        refGridEl.classList.add("ring-2", "ring-emerald-500", "rounded-xl");
+        setTimeout(() => refGridEl.classList.remove("ring-2", "ring-emerald-500", "rounded-xl"), 900);
       }
 
       if (!entry.dataUrl && activePin) {
@@ -1381,9 +1384,9 @@
       modeState[targetMode].prompt = item.prompt || "";
 
       promptBox.focus();
-      promptBox.parentElement.classList.add("ring-2", "ring-[#c6ff42]");
+      promptBox.parentElement.classList.add("ring-2", "ring-emerald-500");
       setTimeout(() => {
-        promptBox.parentElement.classList.remove("ring-2", "ring-[#c6ff42]");
+        promptBox.parentElement.classList.remove("ring-2", "ring-emerald-500");
       }, 900);
 
       if (item.hasRefs && activePin) {
@@ -1829,13 +1832,13 @@
         grid.innerHTML = Array.from({ length: 5 })
           .map(
             () => `
-          <div class="bg-[#161616] border border-zinc-800 rounded-2xl overflow-hidden flex flex-col">
-            <div class="aspect-[9/16] bg-[#1e1e1e] relative overflow-hidden">
-              <div class="absolute inset-0 bg-gradient-to-r from-transparent via-[#c6ff42]/10 to-transparent shimmer-bar"></div>
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
+            <div class="aspect-[9/16] bg-slate-100 relative overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent shimmer-bar"></div>
             </div>
             <div class="p-3.5 space-y-2">
-              <div class="h-3 w-4/5 rounded-full bg-zinc-800 animate-pulse"></div>
-              <div class="h-3 w-2/5 rounded-full bg-zinc-900 animate-pulse"></div>
+              <div class="h-3 w-4/5 rounded-full bg-slate-200 animate-pulse"></div>
+              <div class="h-3 w-2/5 rounded-full bg-slate-100 animate-pulse"></div>
             </div>
           </div>`
           )
@@ -1848,27 +1851,27 @@
         const slots = activeTabMode === "image" ? Math.max(Number(job.count) || 1, 1) : 1;
         for (let s = 0; s < slots; s++) {
           skeletonCards.push(`
-            <div class="bg-[#161616] border-2 border-[#c6ff42]/60 rounded-2xl overflow-hidden flex flex-col shadow-[0_0_25px_rgba(198,255,66,0.14)] relative">
-              <div class="aspect-[9/16] bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] relative overflow-hidden flex flex-col items-center justify-center p-4 text-center">
+            <div class="bg-white border-2 border-emerald-500 rounded-2xl overflow-hidden flex flex-col shadow-md relative">
+              <div class="aspect-[9/16] bg-gradient-to-br from-emerald-50 via-white to-slate-100 relative overflow-hidden flex flex-col items-center justify-center p-4 text-center">
                 ${
                   job.previewRef
                     ? `<img src="${job.previewRef}" class="absolute inset-0 w-full h-full object-cover opacity-20 blur-md scale-105" />`
                     : ""
                 }
-                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-[#c6ff42]/15 to-transparent shimmer-bar"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-400/15 to-transparent shimmer-bar"></div>
                 <div class="relative z-10 flex flex-col items-center gap-3">
-                  <div class="w-12 h-12 rounded-2xl bg-black/75 border border-[#c6ff42]/60 flex items-center justify-center shadow-lg">
-                    <div class="w-6 h-6 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
+                  <div class="w-12 h-12 rounded-2xl bg-white border border-emerald-300 flex items-center justify-center shadow-md">
+                    <div class="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
                   </div>
-                  <div class="px-3 py-1 rounded-full bg-black/80 border border-[#c6ff42]/40 text-[11px] font-bold text-[#c6ff42]">
+                  <div class="px-3 py-1 rounded-full bg-white/95 border border-emerald-300 text-[11px] font-bold text-emerald-800 shadow-2xs">
                     ${activeTabMode === "video" ? "🎬 Rendering Video..." : "✨ Generating Image..."}
                   </div>
-                  <p class="text-[10px] text-zinc-300/80 max-w-[180px] line-clamp-2">${job.prompt || ""}</p>
+                  <p class="text-[10px] text-slate-600 max-w-[180px] line-clamp-2">${job.prompt || ""}</p>
                 </div>
               </div>
-              <div class="p-3.5 space-y-2 bg-[#141414]">
-                <div class="h-3 w-4/5 rounded-full bg-zinc-800 animate-pulse"></div>
-                <div class="h-3 w-2/5 rounded-full bg-[#24291a] animate-pulse"></div>
+              <div class="p-3.5 space-y-2 bg-white">
+                <div class="h-3 w-4/5 rounded-full bg-slate-200 animate-pulse"></div>
+                <div class="h-3 w-2/5 rounded-full bg-emerald-100 animate-pulse"></div>
               </div>
             </div>
           `);
@@ -1876,55 +1879,55 @@
       }
 
       if (filtered.length === 0 && skeletonCards.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-24 text-zinc-500 text-xs">No ${label} generated yet. Use the bottom prompt box to create!</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-24 text-slate-400 text-xs">No ${label} generated yet. Use the bottom prompt box to create!</div>`;
         return;
       }
 
       const itemCards = filtered.map(
         (item) => `
-        <div class="bg-[#161616] border border-zinc-800 hover:border-[#c6ff42]/60 rounded-2xl overflow-hidden flex flex-col shadow-lg transition group">
-          <div class="aspect-[9/16] bg-[#111111] relative overflow-hidden">
+        <div class="bg-white border border-slate-200 hover:border-emerald-500 rounded-2xl overflow-hidden flex flex-col shadow-xs hover:shadow-md transition group">
+          <div class="aspect-[9/16] bg-slate-100 relative overflow-hidden">
             ${
               item.type === "video"
                 ? `<video src="${item.url}" controls loop preload="metadata" playsinline class="w-full h-full object-cover"></video>`
                 : item.url && item.url.startsWith("data:")
                 ? `<img src="${item.url}" onclick="openPreviewModal('${item.id}')" class="w-full h-full object-cover cursor-zoom-in" title="Click for Fullscreen Preview" />`
                 : `
-                  <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-[#232918] via-[#171717] to-[#111111] flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-200">
-                    <div class="w-7 h-7 border-2 border-[#c6ff42] border-t-transparent rounded-full animate-spin"></div>
-                    <span class="text-[10px] font-semibold text-[#c6ff42]">Loading...</span>
+                  <div id="loader_${item.id}" class="absolute inset-0 bg-gradient-to-br from-emerald-50 via-white to-slate-100 flex flex-col items-center justify-center gap-2 z-10 transition-opacity duration-200">
+                    <div class="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+                    <span class="text-[10px] font-semibold text-emerald-800">Loading...</span>
                   </div>
                   <img src="${item.url}" onclick="openPreviewModal('${item.id}')"
                     onload="const el=document.getElementById('loader_${item.id}'); if(el) el.remove(); this.classList.remove('opacity-0');"
-                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class='text-[10px] text-rose-400'>Preview unavailable</span>';"
+                    onerror="const el=document.getElementById('loader_${item.id}'); if(el) el.innerHTML='<span class='text-[10px] text-rose-600'>Preview unavailable</span>';"
                     class="w-full h-full object-cover opacity-0 transition-opacity duration-300 cursor-zoom-in" title="Click for Fullscreen Preview" />
                 `
             }
-            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/80 border border-[#c6ff42]/35 text-[#c6ff42] backdrop-blur pointer-events-none">
+            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/90 border border-slate-200 text-slate-800 backdrop-blur pointer-events-none shadow-2xs">
               ${item.type === "video" ? "🎬 Video" : "🖼️ Image"}
             </span>
             <button type="button" onclick="openPreviewModal('${item.id}')"
-              class="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-black/80 hover:bg-[#c6ff42] border border-[#c6ff42]/45 text-[#c6ff42] hover:text-[#181818] text-xs font-extrabold flex items-center justify-center backdrop-blur transition cursor-pointer"
+              class="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-white/90 hover:bg-[#a3e635] border border-slate-200 text-slate-800 text-xs font-extrabold flex items-center justify-center backdrop-blur shadow-2xs transition cursor-pointer"
               title="Fullscreen View">
               ⛶
             </button>
           </div>
           <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
-            <p class="text-xs text-zinc-200 line-clamp-2" title="${item.prompt}">${item.prompt}</p>
-            <div class="space-y-2 pt-2 border-t border-zinc-800">
+            <p class="text-xs text-slate-700 line-clamp-2" title="${item.prompt}">${item.prompt}</p>
+            <div class="space-y-2 pt-2 border-t border-slate-100">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-[10px] font-mono text-zinc-400 truncate">${item.meta || "9:16"}</span>
+                <span class="text-[10px] font-mono text-slate-500 truncate">${item.meta || "9:16"}</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <button type="button" onclick="reuseItem('${item.id}')"
-                  class="flex-1 text-[10px] font-bold px-2 py-1.5 rounded-lg bg-[#222719] hover:bg-[#2d3521] border border-[#c6ff42]/40 text-[#c6ff42] transition cursor-pointer"
+                  class="flex-1 text-[10px] font-bold px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 transition cursor-pointer"
                   title="Load this prompt & reference image back into the prompt box">
                   ↺ Reuse Prompt
                 </button>
                 ${
                   item.type === "image"
                     ? `<button type="button" onclick="useGeneratedAsRef('${item.id}')"
-                        class="flex-1 text-[10px] font-bold px-2 py-1.5 rounded-lg bg-[#1d1d1d] hover:bg-[#262b1d] border border-zinc-700 hover:border-[#c6ff42]/60 text-zinc-200 hover:text-[#c6ff42] transition cursor-pointer"
+                        class="flex-1 text-[10px] font-bold px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 transition cursor-pointer"
                         title="Add ONLY this generated image as a reference image without changing your prompt">
                         📌 Use as Ref
                       </button>`
@@ -1933,10 +1936,10 @@
               </div>
               <div class="flex items-center justify-between gap-1.5">
                 <button type="button" onclick="downloadMediaFile('${item.id}')"
-                  class="flex-1 text-center text-[11px] font-extrabold px-3 py-1 rounded-xl bg-[#c6ff42] hover:bg-[#d4ff6a] text-[#181818] transition cursor-pointer">
+                  class="flex-1 text-center text-[11px] font-extrabold px-3 py-1 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-slate-950 transition cursor-pointer">
                   Download
                 </button>
-                <button onclick="deleteItem('${item.id}')" class="text-[11px] px-2.5 py-1 rounded-xl bg-zinc-900 hover:bg-rose-600/80 text-zinc-400 hover:text-white transition cursor-pointer">
+                <button onclick="deleteItem('${item.id}')" class="text-[11px] px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-rose-600 text-slate-500 hover:text-white transition cursor-pointer">
                   ✕
                 </button>
               </div>
@@ -1972,12 +1975,12 @@
       if (isVid) {
         container.innerHTML = `
           <video src="${item.url}" controls autoplay loop playsinline
-            class="max-h-[78vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl"></video>
+            class="max-h-[78vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-white/25 bg-black shadow-2xl"></video>
         `;
       } else {
         container.innerHTML = `
           <img src="${item.url}"
-            class="max-h-[80vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-[#c6ff42]/40 bg-black shadow-2xl" />
+            class="max-h-[80vh] max-w-[92vw] ${aspectCls} object-contain rounded-2xl border border-white/25 bg-black shadow-2xl" />
         `;
       }
 
