@@ -89,7 +89,25 @@
     </div>
   </div>
 
-  <!-- Fullscreen Lightbox Preview Modal (Fits exact media aspect ratio with zero black letterboxing bars!) -->
+  <!-- Daily Video & Credit Usage Modal -->
+  <div id="usageModal" onclick="if(event.target===this) closeUsageModal()"
+    class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-white rounded-3xl modal-depth overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">📊 Daily Video & Usage Tracker</h3>
+          <p class="text-xs text-slate-500">গ্যালারি ডিলিট করলেও এই হিসাব স্থায়ীভাবে সেভ থাকবে</p>
+        </div>
+        <button type="button" onclick="closeUsageModal()"
+          class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-rose-600 text-slate-700 hover:text-white text-xs font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="usageBody" class="p-5 overflow-y-auto space-y-4 bg-[#e9eef5] flex-1">
+        <p class="text-xs text-slate-500 text-center py-8">Loading stats...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Lightbox Preview Modal -->
   <div id="previewModal" onclick="if(event.target===this) closePreviewModal()"
     class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xl flex flex-col items-center justify-center p-4 sm:p-6">
     <div class="w-full max-w-4xl flex items-center justify-between mb-3 px-1">
@@ -121,7 +139,6 @@
   <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
     <div onclick="closeLibraryDrawer()" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm"></div>
     <div class="relative z-10 w-full max-w-5xl h-[86vh] bg-white rounded-3xl flex flex-col modal-depth overflow-hidden">
-      <!-- Header -->
       <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/90 flex items-center justify-between gap-3 shrink-0">
         <div class="min-w-0">
           <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -145,7 +162,6 @@
         </div>
       </div>
 
-      <!-- Upload Toolbar -->
       <div class="px-5 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center gap-2.5 shrink-0">
         <input id="newCharName" type="text" placeholder="Character / Asset name (e.g. Peigengoo)"
           class="flex-1 min-w-[200px] rounded-xl bg-slate-50 border border-slate-300 focus:border-emerald-600 focus:outline-none px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400" />
@@ -156,12 +172,10 @@
         <input type="file" id="libUploadInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="uploadToLibrary(event)" />
       </div>
 
-      <!-- Fixed-Size Responsive Grid -->
       <div class="flex-1 p-5 overflow-y-auto bg-[#e9eef5] shadow-inner">
         <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
       </div>
 
-      <!-- Footer -->
       <div class="px-5 py-3.5 border-t border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-3">
           <span id="drawerSelectedCount" class="text-xs text-emerald-700 font-extrabold">
@@ -202,8 +216,12 @@
       </button>
     </div>
 
-    <!-- Top-Right Corner: Characters Button + Sync + Lock -->
+    <!-- Top-Right Corner: Usage + Characters + Sync + Lock -->
     <div class="flex items-center gap-2">
+      <button type="button" onclick="openUsageModal()"
+        class="text-xs px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-800 font-bold transition cursor-pointer">
+        📊 Usage
+      </button>
       <button type="button" onclick="openLibraryDrawer()"
         class="text-xs px-3.5 py-1.5 rounded-xl bg-[#a3e635] hover:bg-[#84cc16] text-slate-950 font-extrabold shadow-xs flex items-center gap-1.5 transition cursor-pointer">
         <span>🎭 Characters</span>
@@ -278,7 +296,6 @@
             </button>
           </div>
 
-          <!-- Independent Active Jobs Status -->
           <div class="flex items-center gap-2">
             <div id="bgOtherModePill" onclick="switchToOtherActiveMode()" class="hidden cursor-pointer px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 transition"></div>
             <div id="statusBox" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-[#a3e635]/30 border border-[#84cc16] text-xs font-semibold text-slate-900">
@@ -366,7 +383,6 @@
             placeholder="Describe your scene in detail (Shift+Enter for new line, Enter to generate)..."
             class="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none resize-none leading-relaxed max-h-28 transition-all duration-200"></textarea>
 
-          <!-- Expand / Collapse Prompt Box Icon Button -->
           <button type="button" id="expandPromptBtn" onclick="togglePromptExpand()"
             title="Expand / Collapse Prompt Box"
             class="p-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-900 shrink-0 transition cursor-pointer">
@@ -384,7 +400,6 @@
         <!-- Row 3: Compact Action Chips & Mode Controls -->
         <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 px-1">
 
-          <!-- Left Action Chip: + Upload Ref -->
           <div class="flex items-center gap-2 flex-wrap">
             <input type="file" id="refInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleFiles(event)" />
             <button type="button" onclick="document.getElementById('refInput').click()"
@@ -416,7 +431,7 @@
             </div>
           </div>
 
-          <!-- Video Controls -->
+          <!-- Video Controls (Seedance 2.0 Mini locked to 720p!) -->
           <div id="videoControls" class="hidden flex items-center gap-2 flex-wrap">
             <select id="videoModelSelect" onchange="onVideoModelChange()" class="rounded-xl bg-slate-100 border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-900 focus:border-emerald-600 focus:outline-none cursor-pointer">
               <option value="minimax-h3" selected>🎬 MiniMax-H3</option>
@@ -426,11 +441,9 @@
             <span id="h3ResLockedBadge" class="rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700">
               🔒 768p
             </span>
-
-            <select id="resolutionSelect" class="hidden rounded-xl bg-slate-100 border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-900 focus:border-emerald-600 focus:outline-none cursor-pointer">
-              <option value="480p" selected>📺 480p</option>
-              <option value="720p">📺 720p</option>
-            </select>
+            <span id="seedanceResLockedBadge" class="hidden rounded-xl bg-slate-100 border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+              🔒 720p
+            </span>
 
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200">
               <span class="text-[11px] text-slate-500">⏱️</span>
@@ -478,6 +491,88 @@
     let activePin = sessionStorage.getItem("sr1_studio_pin") || "";
 
     const CACHE_KEY = "sr1_studio_gallery_cache_v1";
+
+    function askDeletePin(message) {
+      const pin = prompt(message + "\n\nডিলিট করতে Admin Delete PIN দিন:");
+      if (!pin || !pin.trim()) return null;
+      return pin.trim();
+    }
+
+    async function openUsageModal() {
+      document.getElementById("usageModal").classList.remove("hidden");
+      const body = document.getElementById("usageBody");
+      body.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">Loading usage stats...</p>`;
+      try {
+        const res = await fetch("/.netlify/functions/studio?type=usage", {
+          headers: { "x-studio-pin": activePin }
+        });
+        const data = await res.json();
+        const logs = Array.isArray(data.logs) ? data.logs : [];
+        const today = new Date().toISOString().slice(0, 10);
+
+        const byDate = {};
+        for (const l of logs) {
+          const d = l.date || "Unknown";
+          if (!byDate[d]) byDate[d] = { videos: 0, seconds: 0, h3: 0, seedance: 0 };
+          if (l.type === "video") {
+            byDate[d].videos += 1;
+            byDate[d].seconds += Number(l.duration) || 0;
+            if (l.model === "seedance-2.0-mini") byDate[d].seedance += 1;
+            else byDate[d].h3 += 1;
+          }
+        }
+
+        const todayStats = byDate[today] || { videos: 0, seconds: 0, h3: 0, seedance: 0 };
+        const totalVideos = logs.filter((x) => x.type === "video").length;
+        const totalSeconds = logs.reduce((sum, x) => sum + (Number(x.duration) || 0), 0);
+
+        const rows = Object.entries(byDate)
+          .sort((a, b) => b[0].localeCompare(a[0]))
+          .map(([date, st]) => `
+            <tr class="border-b border-slate-100 text-xs">
+              <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${date}${date === today ? " (আজ)" : ""}</td>
+              <td class="py-2.5 px-3 text-center font-bold text-emerald-700">${st.videos}</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-700">${st.seconds}s</td>
+              <td class="py-2.5 px-3 text-center text-slate-600">${st.h3} H3 • ${st.seedance} SD</td>
+            </tr>`).join("");
+
+        body.innerHTML = `
+          <div class="grid grid-cols-3 gap-3">
+            <div class="bg-white rounded-2xl p-3.5 text-center border border-slate-200">
+              <p class="text-[10px] font-bold text-slate-500">আজকের ভিডিও</p>
+              <p class="text-xl font-extrabold text-emerald-700">${todayStats.videos}</p>
+              <p class="text-[11px] font-mono text-slate-500">${todayStats.seconds}s</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 text-center border border-slate-200">
+              <p class="text-[10px] font-bold text-slate-500">মোট ভিডিও</p>
+              <p class="text-xl font-extrabold text-slate-900">${totalVideos}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 text-center border border-slate-200">
+              <p class="text-[10px] font-bold text-slate-500">মোট সেকেন্ড</p>
+              <p class="text-xl font-extrabold text-slate-900">${totalSeconds}s</p>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <table class="w-full text-left">
+              <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="py-2 px-3">তারিখ</th>
+                  <th class="py-2 px-3 text-center">ভিডিও</th>
+                  <th class="py-2 px-3 text-center">সময়</th>
+                  <th class="py-2 px-3 text-center">মডেল</th>
+                </tr>
+              </thead>
+              <tbody>${rows || `<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">এখনও কোনো ডেটা নেই</td></tr>`}</tbody>
+            </table>
+          </div>`;
+      } catch (e) {
+        body.innerHTML = `<p class="text-xs text-rose-600 text-center py-8">Error: ${e.message}</p>`;
+      }
+    }
+
+    function closeUsageModal() {
+      document.getElementById("usageModal").classList.add("hidden");
+    }
 
     function togglePromptExpand() {
       isPromptExpanded = !isPromptExpanded;
@@ -641,10 +736,10 @@
       const slider = document.getElementById("durSlider");
       const durValEl = document.getElementById("durValue");
       const h3ResBadge = document.getElementById("h3ResLockedBadge");
-      const seedanceResSel = document.getElementById("resolutionSelect");
+      const seedanceResBadge = document.getElementById("seedanceResLockedBadge");
 
       if (h3ResBadge) h3ResBadge.classList.toggle("hidden", !isH3);
-      if (seedanceResSel) seedanceResSel.classList.toggle("hidden", isH3);
+      if (seedanceResBadge) seedanceResBadge.classList.toggle("hidden", isH3);
 
       if (slider) {
         slider.max = isH3 ? "30" : "15";
@@ -1050,15 +1145,24 @@
 
     async function deleteLibraryItem(e, id) {
       e.stopPropagation();
-      if (!confirm("Remove this character/reference from team library?")) return;
-      await fetch("/.netlify/functions/studio", {
+      const dPin = askDeletePin("এই ক্যারেক্টারটি টিম লাইব্রেরি থেকে স্থায়ীভাবে ডিলিট করতে চান?");
+      if (!dPin) return;
+
+      const res = await fetch("/.netlify/functions/studio", {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",
-          "x-studio-pin": activePin
+          "x-studio-pin": activePin,
+          "x-delete-pin": dPin
         },
         body: JSON.stringify({ id, target: "ref" })
       });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || "ভুল Delete PIN!");
+        return;
+      }
+
       savedLibraryRefs = savedLibraryRefs.filter((r) => String(r.id) !== String(id));
       drawerTempSelection = drawerTempSelection.filter((r) => String(r.id) !== String(id));
       updateLibBadge();
@@ -1067,9 +1171,8 @@
 
     async function deleteAllLibraryRefs() {
       if (savedLibraryRefs.length === 0) return;
-      if (!confirm(`Are you sure you want to permanently delete ALL ${savedLibraryRefs.length} saved characters? This cannot be undone.`)) {
-        return;
-      }
+      const dPin = askDeletePin(`সকল ${savedLibraryRefs.length} টি সেভ করা ক্যারেক্টার স্থায়ীভাবে ডিলিট করতে চান?`);
+      if (!dPin) return;
 
       const btn = document.getElementById("deleteAllRefsBtn");
       if (btn) {
@@ -1082,13 +1185,14 @@
           method: "DELETE",
           headers: {
             "Content-Type": "application/json",
-            "x-studio-pin": activePin
+            "x-studio-pin": activePin,
+            "x-delete-pin": dPin
           },
           body: JSON.stringify({ action: "delete_all_refs" })
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || "Failed to delete all characters");
+          throw new Error(data.error || "ভুল Delete PIN!");
         }
 
         savedLibraryRefs = [];
@@ -1477,7 +1581,7 @@
       const imageModel = "gpt-image-2.5-sunburst";
       const videoModel = document.getElementById("videoModelSelect")?.value || "minimax-h3";
       const isH3Job = jobMode === "video" && videoModel === "minimax-h3";
-      const resolutionVal = isH3Job ? "768p" : (document.getElementById("resolutionSelect")?.value || "480p");
+      const resolutionVal = isH3Job ? "768p" : "720p"; // Seedance 2.0 Mini locked to 720p
       const aspectRatioVal = "9:16";
 
       const h3Slots = modeState.video.h3Slots;
@@ -1658,15 +1762,24 @@
     }
 
     async function deleteItem(id) {
-      if (!confirm("Delete this item permanently?")) return;
-      await fetch("/.netlify/functions/studio", {
+      const dPin = askDeletePin("এই আইটেমটি স্থায়ীভাবে ডিলিট করতে চান?");
+      if (!dPin) return;
+
+      const res = await fetch("/.netlify/functions/studio", {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",
-          "x-studio-pin": activePin
+          "x-studio-pin": activePin,
+          "x-delete-pin": dPin
         },
         body: JSON.stringify({ id })
       });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || "ভুল Delete PIN!");
+        return;
+      }
+
       const target = allItemsCache.find((x) => String(x.id) === String(id));
       if (target) {
         const m = (target.type || "").toLowerCase();
@@ -1680,9 +1793,8 @@
     async function deleteAllGallery() {
       const targetMode = currentMode;
       const label = targetMode === "video" ? "videos" : "images";
-      if (!confirm(`Are you sure you want to permanently delete ALL ${label} from the gallery and Netlify Blobs storage? This cannot be undone.`)) {
-        return;
-      }
+      const dPin = askDeletePin(`গ্যালারির সকল ${label} স্থায়ীভাবে ডিলিট করতে চান?`);
+      if (!dPin) return;
 
       const btn = document.getElementById("deleteAllBtn");
       if (btn) {
@@ -1695,13 +1807,14 @@
           method: "DELETE",
           headers: {
             "Content-Type": "application/json",
-            "x-studio-pin": activePin
+            "x-studio-pin": activePin,
+            "x-delete-pin": dPin
           },
           body: JSON.stringify({ action: "delete_all_gallery", mode: targetMode })
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || "Failed to delete all items");
+          throw new Error(data.error || "ভুল Delete PIN!");
         }
 
         allItemsCache = allItemsCache.filter((x) => (x.type || "").toLowerCase() !== targetMode);
@@ -1955,7 +2068,6 @@
       promptEl.textContent = item.prompt || "";
       dlBtn.dataset.mediaId = item.id;
 
-      // Render at exact natural media aspect ratio (max-h-[80vh] w-auto) so ZERO top/bottom black bars ever appear!
       if (isVid) {
         container.innerHTML = `
           <video src="${item.url}" controls autoplay loop playsinline
@@ -1981,6 +2093,7 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closePreviewModal();
+        closeUsageModal();
       }
     });
 

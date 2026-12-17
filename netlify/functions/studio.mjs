@@ -37,12 +37,10 @@ async function normalizeImageToExact9x16(rawDataUrl) {
     }
 
     if (currentRatio > targetRatio) {
-      // Image is wider than 9:16 (e.g. 1024x1536 -> crop center width to 864x1536)
       const targetW = Math.round(h * targetRatio);
       const cropX = Math.max(0, Math.floor((w - targetW) / 2));
       img.crop(cropX, 0, targetW, h);
     } else {
-      // Image is taller than 9:16 -> crop height
       const targetH = Math.round(w / targetRatio);
       const cropY = Math.max(0, Math.floor((h - targetH) / 2));
       img.crop(0, cropY, w, targetH);
@@ -92,6 +90,7 @@ export default async (req) => {
   const refStore = getStore("sr1-media-studio-refs");
   const publicTempStore = getStore("sr1-media-studio-public-refs");
   const imageJobsStore = getStore("sr1-media-studio-img-jobs");
+  const usageStore = getStore("sr1-media-studio-usage-log");
 
   // 1. Fast Binary Media Endpoint
   if (req.method === "GET" && (url.pathname.includes("/media/") || url.searchParams.has("media_id"))) {
@@ -249,6 +248,21 @@ export default async (req) => {
   if (req.method === "GET") {
     const type = url.searchParams.get("type");
 
+    if (type === "usage") {
+      try {
+        const { blobs } = await usageStore.list();
+        const logs = await Promise.all(
+          blobs.map(async (b) => await usageStore.get(b.key, { type: "json" }))
+        );
+        const valid = logs
+          .filter(Boolean)
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        return Response.json({ logs: valid });
+      } catch (err) {
+        return Response.json({ logs: [], error: err.message }, { status: 500 });
+      }
+    }
+
     if (type === "image_job_status") {
       const jobId = url.searchParams.get("job_id");
       if (!jobId) return Response.json({ status: "failed", error: "Missing job_id" }, { status: 400 });
@@ -400,9 +414,18 @@ export default async (req) => {
     }
   }
 
-  // DELETE Endpoints
+  // DELETE Endpoints (ALL deletes require DELETE_PIN!)
   if (req.method === "DELETE") {
     try {
+      const deletePin = process.env.DELETE_PIN || adminPin;
+      const providedDeletePin = req.headers.get("x-delete-pin");
+      if (!providedDeletePin || providedDeletePin !== deletePin) {
+        return Response.json(
+          { error: "Invalid Delete PIN! ডিলিট করার অনুমতি নেই।" },
+          { status: 403 }
+        );
+      }
+
       const body = await req.json();
       const { id, target, action, mode } = body;
 
@@ -540,6 +563,20 @@ export default async (req) => {
             };
             await store.setJSON(id, record);
             savedRecords.push(record);
+
+            // Save permanent usage log (survives gallery delete)
+            const durMatch = String(body.meta || "").match(/(\d+)s/);
+            const durSec = durMatch ? Number(durMatch[1]) : 0;
+            const logId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            await usageStore.setJSON(logId, {
+              id: logId,
+              date: new Date().toISOString().slice(0, 10),
+              type: body.mode || "video",
+              model: body.model || "minimax-h3",
+              duration: durSec,
+              resolution: body.model === "seedance-2.0-mini" ? "720p" : "768p",
+              createdAt: Date.now()
+            });
           }
           return Response.json({ status: "completed", records: savedRecords });
         }
@@ -598,7 +635,7 @@ export default async (req) => {
       }
 
       if (isVideo) {
-        // VIDEO STUDIO -> Wizzx.ai (Locked 9:16 | Default: minimax-h3 @ 768p up to 30s | Secondary: seedance-2.0-mini)
+        // VIDEO STUDIO -> Wizzx.ai (Locked 9:16 | Default: minimax-h3 @ 768p up to 30s | Secondary: seedance-2.0-mini @ locked 720p)
         let rawBase = (process.env.WIZZX_BASE_URL || "https://api.wizzx.ai").replace(/\/$/, "");
         rawBase = rawBase.replace(/\/api\/v1$/, "").replace(/\/v1$/, "");
         const wizzxKey = process.env.WIZZX_API_KEY;
@@ -704,7 +741,7 @@ export default async (req) => {
             if (staged) publicImageUrls = [staged];
           }
 
-          const resolution = body.resolution === "720p" ? "720p" : "480p";
+          const resolution = "720p"; // Locked 720p for Seedance 2.0 Mini
           const duration = Math.min(Math.max(Number(body.duration) || 5, 4), 15);
 
           const payload = {
@@ -919,7 +956,6 @@ export default async (req) => {
             return Response.json({ error: errMsg }, { status: 500 });
           }
 
-          // Normalize every generated image to exact 9:16 (864x1536) so there are NEVER top/bottom black bars!
           const normalizedDataUrls = await Promise.all(
             generatedDataUrls.map((d) => normalizeImageToExact9x16(d))
           );
